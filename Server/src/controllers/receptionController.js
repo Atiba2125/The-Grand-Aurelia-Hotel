@@ -183,9 +183,12 @@ exports.createBooking = async (req, res) => {
   await notify(customer._id, "Booking Confirmed", `Your reservation ${booking.bookingReference} at ${hotel.name} is confirmed.`, "booking");
   await log(req, "Reception", isWalkIn ? "Created walk-in booking" : "Created booking", booking.bookingReference);
 
-  sendMail({ to: email, subject: `Booking Confirmed (${booking.bookingReference})`, heading: "Reservation Confirmed", body: `<p>Dear ${booking.guestDetails.name}, your booking <b>${booking.bookingReference}</b> at ${hotel.name} (${room.roomName}) is confirmed. Total: <b>PKR ${totalAmount.toLocaleString()}</b>.</p>` });
-  emailRole("admin", { subject: `New Booking (${booking.bookingReference})`, heading: "New Booking at Front Desk", body: `<p><b>${booking.guestDetails.name}</b> booked ${room.roomName} (${hotel.name}) — PKR ${totalAmount.toLocaleString()}.</p>` });
-  if (avail - qty <= 1) emailRole("admin", { subject: `Low Room Availability — ${room.roomName}`, heading: "Low Room Availability Alert", body: `<p>Only ${Math.max(avail - qty, 0)} unit(s) of ${room.roomName} left for these dates.</p>` });
+  const mailJobs = [
+    sendMail({ to: email, subject: `Booking Confirmed (${booking.bookingReference})`, heading: "Reservation Confirmed", body: `<p>Dear ${booking.guestDetails.name}, your booking <b>${booking.bookingReference}</b> at ${hotel.name} (${room.roomName}) is confirmed. Total: <b>PKR ${totalAmount.toLocaleString()}</b>.</p>` }),
+    emailRole("admin", { subject: `New Booking (${booking.bookingReference})`, heading: "New Booking at Front Desk", body: `<p><b>${booking.guestDetails.name}</b> booked ${room.roomName} (${hotel.name}) — PKR ${totalAmount.toLocaleString()}.</p>` }),
+  ];
+  if (avail - qty <= 1) mailJobs.push(emailRole("admin", { subject: `Low Room Availability — ${room.roomName}`, heading: "Low Room Availability Alert", body: `<p>Only ${Math.max(avail - qty, 0)} unit(s) of ${room.roomName} left for these dates.</p>` }));
+  await Promise.allSettled(mailJobs);
   res.status(201).json({ booking });
 };
 
@@ -228,10 +231,12 @@ exports.modifyBooking = async (req, res) => {
   await log(req, "Reception", "Updated reservation", `${booking.bookingReference} (${booking.bookingStatus})`);
   if (booking.guestDetails?.email) {
     if (booking.bookingStatus === "cancelled") {
-      sendMail({ to: booking.guestDetails.email, subject: `Booking Cancelled (${booking.bookingReference})`, heading: "Booking Cancelled", body: `<p>Your booking <b>${booking.bookingReference}</b> has been cancelled by reception.</p>` });
-      emailRole("admin", { subject: `Booking Cancelled (${booking.bookingReference})`, heading: "Booking Cancellation Alert", body: `<p>Reception cancelled booking ${booking.bookingReference} (${booking.guestDetails.name}).</p>` });
+      await Promise.allSettled([
+        sendMail({ to: booking.guestDetails.email, subject: `Booking Cancelled (${booking.bookingReference})`, heading: "Booking Cancelled", body: `<p>Your booking <b>${booking.bookingReference}</b> has been cancelled by reception.</p>` }),
+        emailRole("admin", { subject: `Booking Cancelled (${booking.bookingReference})`, heading: "Booking Cancellation Alert", body: `<p>Reception cancelled booking ${booking.bookingReference} (${booking.guestDetails.name}).</p>` }),
+      ]);
     } else {
-      sendMail({ to: booking.guestDetails.email, subject: `Booking Updated (${booking.bookingReference})`, heading: "Your Booking Details Were Updated", body: `<p>Your reservation <b>${booking.bookingReference}</b> has been updated. Dates: ${new Date(booking.checkIn).toLocaleDateString()} → ${new Date(booking.checkOut).toLocaleDateString()}. Total: <b>PKR ${(booking.finalBill || booking.totalAmount).toLocaleString()}</b>.</p>` });
+      await sendMail({ to: booking.guestDetails.email, subject: `Booking Updated (${booking.bookingReference})`, heading: "Your Booking Details Were Updated", body: `<p>Your reservation <b>${booking.bookingReference}</b> has been updated. Dates: ${new Date(booking.checkIn).toLocaleDateString()} → ${new Date(booking.checkOut).toLocaleDateString()}. Total: <b>PKR ${(booking.finalBill || booking.totalAmount).toLocaleString()}</b>.</p>` });
     }
   }
   res.json({ booking });
@@ -315,11 +320,14 @@ exports.checkOut = async (req, res) => {
   await Notification.create({ userId: req.user._id, title: `Check-out Paid (${booking.bookingReference})`, message: `PKR ${booking.finalBill.toLocaleString()} settled. Room sent for cleaning.`, type: "payment" });
   await log(req, "Check-Out", "Processed check-out", `${booking.bookingReference} — PKR ${booking.finalBill.toLocaleString()}`);
 
+  const checkoutMails = [
+    emailRole("admin", { subject: `Payment Received (${booking.bookingReference})`, heading: "Check-out Payment Settled", body: `<p>PKR ${booking.finalBill.toLocaleString()} collected from ${booking.guestDetails?.name} at check-out.</p>` }),
+    emailRole("housekeeping", { subject: `Urgent Room Cleaning — #${booking.assignedRoomNumber || booking.roomId?.roomName || "-"}`, heading: "Urgent Post Check-Out Cleaning", body: `<p>Guest checked out from <b>${booking.roomId?.roomName || "Room"}</b> (Room #${booking.assignedRoomNumber || "-"}). Please clean immediately.</p>` }),
+  ];
   if (booking.guestDetails?.email) {
-    sendMail({ to: booking.guestDetails.email, subject: `Payment Confirmation & Invoice (${booking.bookingReference})`, heading: "Thank You — Final Invoice", body: invoiceBody(booking, booking.hotelId?.name, booking.roomId?.roomName) });
+    checkoutMails.push(sendMail({ to: booking.guestDetails.email, subject: `Payment Confirmation & Invoice (${booking.bookingReference})`, heading: "Thank You — Final Invoice", body: invoiceBody(booking, booking.hotelId?.name, booking.roomId?.roomName) }));
   }
-  emailRole("admin", { subject: `Payment Received (${booking.bookingReference})`, heading: "Check-out Payment Settled", body: `<p>PKR ${booking.finalBill.toLocaleString()} collected from ${booking.guestDetails?.name} at check-out.</p>` });
-  emailRole("housekeeping", { subject: `Urgent Room Cleaning — #${booking.assignedRoomNumber || booking.roomId.roomName}`, heading: "Urgent Post Check-Out Cleaning", body: `<p>Guest checked out from <b>${booking.roomId.roomName}</b> (Room #${booking.assignedRoomNumber || "-"}). Please clean immediately.</p>` });
+  await Promise.allSettled(checkoutMails);
 
   res.json({ booking: await Booking.findById(booking._id).populate(populateBooking) });
 };
@@ -362,7 +370,7 @@ exports.requestCleaning = async (req, res) => {
   await Task.create({ title: `Clean Room: ${room.roomName}`, description: room.housekeepingNote, roomId: room._id, hotelId: room.hotelId, assignedRole: "housekeeping", priority: "high", createdBy: req.user._id });
   await Notification.create({ userId: req.user._id, title: `Housekeeping Dispatched — ${room.roomName}`, message: room.housekeepingNote, type: "housekeeping" });
   await log(req, "Rooms", "Coordinated housekeeping", room.roomName);
-  emailRole("housekeeping", { subject: `Urgent Cleaning Assignment — ${room.roomName}`, heading: "New Cleaning Assignment", body: `<p>Reception requested cleaning for <b>${room.roomName}</b> (#${room.roomNumber || "-"}).<br/>Note: ${room.housekeepingNote}</p>` });
+  await emailRole("housekeeping", { subject: `Urgent Cleaning Assignment — ${room.roomName}`, heading: "New Cleaning Assignment", body: `<p>Reception requested cleaning for <b>${room.roomName}</b> (#${room.roomNumber || "-"}).<br/>Note: ${room.housekeepingNote}</p>` });
   res.json({ room });
 };
 
@@ -391,10 +399,13 @@ exports.processPayment = async (req, res) => {
   await booking.save();
   await Notification.create({ userId: req.user._id, title: `Payment Received (${booking.bookingReference})`, message: `PKR ${(booking.finalBill || booking.totalAmount).toLocaleString()} via ${booking.paymentMethod === "online" ? "Online" : "Cash"}.`, type: "payment" });
   await log(req, "Payments", `Recorded ${booking.paymentMethod} payment`, booking.bookingReference);
+  const payMails = [
+    emailRole("admin", { subject: `Payment Received (${booking.bookingReference})`, heading: "Payment Collected by Reception", body: `<p>PKR ${(booking.finalBill || booking.totalAmount).toLocaleString()} received via ${booking.paymentMethod}.</p>` }),
+  ];
   if (booking.guestDetails?.email && booking.paymentStatus === "paid") {
-    sendMail({ to: booking.guestDetails.email, subject: `Payment Confirmation & Invoice (${booking.bookingReference})`, heading: "Payment Received — Official Invoice", body: invoiceBody(booking) });
+    payMails.push(sendMail({ to: booking.guestDetails.email, subject: `Payment Confirmation & Invoice (${booking.bookingReference})`, heading: "Payment Received — Official Invoice", body: invoiceBody(booking) }));
   }
-  emailRole("admin", { subject: `Payment Received (${booking.bookingReference})`, heading: "Payment Collected by Reception", body: `<p>PKR ${(booking.finalBill || booking.totalAmount).toLocaleString()} received via ${booking.paymentMethod}.</p>` });
+  await Promise.allSettled(payMails);
   res.json({ booking });
 };
 

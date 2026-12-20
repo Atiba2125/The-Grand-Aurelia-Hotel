@@ -74,7 +74,7 @@ exports.createUser = async (req, res) => {
   });
   await log(req, "Users", "Created user", `${user.name} (${user.role})`);
   if (["staff", "receptionist", "housekeeping"].includes(user.role)) {
-    sendMail({
+    await sendMail({
       to: user.email,
       subject: "Shift Schedule & Staff Account Ready",
       heading: `Welcome to The Grand Aurelia Team, ${user.name}!`,
@@ -100,7 +100,7 @@ exports.updateUser = async (req, res) => {
   await user.save();
   await log(req, "Users", "Updated user", `${user.name} (${user.role})`);
   if (shiftChanged) {
-    sendMail({
+    await sendMail({
       to: user.email,
       subject: "Shift Schedule Updated",
       heading: "Your Shift Schedule Has Been Updated",
@@ -274,12 +274,14 @@ exports.updateBooking = async (req, res) => {
   await log(req, "Bookings", "Updated booking", `${booking.bookingReference} (${booking.bookingStatus})`);
   if (booking.guestDetails?.email) {
     if (b.bookingStatus === "cancelled") {
-      sendMail({ to: booking.guestDetails.email, subject: `Booking Cancelled (${booking.bookingReference})`, heading: "Booking Cancelled", body: `<p>Your booking <b>${booking.bookingReference}</b> has been cancelled.</p>` });
-      emailRole("receptionist", { subject: `Booking Cancelled (${booking.bookingReference})`, heading: "Booking Cancellation Alert", body: `<p>Admin cancelled booking ${booking.bookingReference}.</p>` });
+      await Promise.allSettled([
+        sendMail({ to: booking.guestDetails.email, subject: `Booking Cancelled (${booking.bookingReference})`, heading: "Booking Cancelled", body: `<p>Your booking <b>${booking.bookingReference}</b> has been cancelled.</p>` }),
+        emailRole("receptionist", { subject: `Booking Cancelled (${booking.bookingReference})`, heading: "Booking Cancellation Alert", body: `<p>Admin cancelled booking ${booking.bookingReference}.</p>` }),
+      ]);
     } else if (b.paymentStatus === "paid") {
-      sendMail({ to: booking.guestDetails.email, subject: `Payment Confirmation & Invoice (${booking.bookingReference})`, heading: "Payment Confirmed — Invoice", body: invoiceBody(booking) });
+      await sendMail({ to: booking.guestDetails.email, subject: `Payment Confirmation & Invoice (${booking.bookingReference})`, heading: "Payment Confirmed — Invoice", body: invoiceBody(booking) });
     } else {
-      sendMail({ to: booking.guestDetails.email, subject: `Booking Updated (${booking.bookingReference})`, heading: "Booking Update Notification", body: `<p>Your booking <b>${booking.bookingReference}</b> was updated. Dates: ${new Date(booking.checkIn).toLocaleDateString()} → ${new Date(booking.checkOut).toLocaleDateString()} | Status: <b>${booking.bookingStatus}</b> | Total: <b>PKR ${booking.finalBill.toLocaleString()}</b>.</p>` });
+      await sendMail({ to: booking.guestDetails.email, subject: `Booking Updated (${booking.bookingReference})`, heading: "Booking Update Notification", body: `<p>Your booking <b>${booking.bookingReference}</b> was updated. Dates: ${new Date(booking.checkIn).toLocaleDateString()} → ${new Date(booking.checkOut).toLocaleDateString()} | Status: <b>${booking.bookingStatus}</b> | Total: <b>PKR ${booking.finalBill.toLocaleString()}</b>.</p>` });
     }
   }
   res.json({ booking });
@@ -353,7 +355,7 @@ exports.inspectRoom = async (req, res) => {
   await room.save();
   await log(req, "Housekeeping", `Room inspection ${room.inspectionStatus}`, room.roomName);
   if (room.inspectionStatus === "needs_reclean") {
-    emailRole("housekeeping", {
+    await emailRole("housekeeping", {
       subject: `Room Inspection Failed — ${room.roomName}`,
       heading: "Room Inspection Failed — Re-Cleaning Required",
       body: `<p><b>${room.roomName}</b> (#${room.roomNumber || "-"}) failed inspection and must be re-cleaned.<br/>Note: ${room.housekeepingNote || "Check checklist"}</p>`,
@@ -495,7 +497,7 @@ exports.createNotification = async (req, res) => {
   const item = await Notification.create({ userId: userId || req.user._id, title, message, type: type || "staff" });
   await log(req, "Notifications", `Sent ${item.type} alert`, title);
   if (item.type === "complaint") {
-    emailRole("admin", { subject: `Customer Complaint: ${title}`, heading: "Customer Complaint Notification", body: `<p>${message}</p>` });
+    await emailRole("admin", { subject: `Customer Complaint: ${title}`, heading: "Customer Complaint Notification", body: `<p>${message}</p>` });
   }
   res.status(201).json({ notification: item });
 };

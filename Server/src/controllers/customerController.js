@@ -71,17 +71,19 @@ exports.payOnline = async (req, res) => {
   await notify(req.user._id, "Payment Confirmed", `Online payment of PKR ${amt.toLocaleString()} received for ${booking.bookingReference}.`, "payment");
   await ActivityLog.create({ actorId: req.user._id, actorName: req.user.name, actorRole: "customer", module: "Payments", action: "Paid online", details: `${booking.bookingReference} — PKR ${amt.toLocaleString()}` });
 
-  sendMail({
-    to: booking.guestDetails?.email || req.user.email,
-    subject: `Payment Confirmation & Invoice (${booking.bookingReference})`,
-    heading: "Payment Successful — Invoice",
-    body: invoiceBody(booking, booking.hotelId?.name, rm?.roomName),
-  });
-  emailRole("admin", {
-    subject: `Payment Received (${booking.bookingReference})`,
-    heading: "Customer Payment Received",
-    body: `<p><b>${req.user.name}</b> paid <b>PKR ${amt.toLocaleString()}</b> online for ${booking.bookingReference}.</p>`,
-  });
+  await Promise.allSettled([
+    sendMail({
+      to: booking.guestDetails?.email || req.user.email,
+      subject: `Payment Confirmation & Invoice (${booking.bookingReference})`,
+      heading: "Payment Successful — Invoice",
+      body: invoiceBody(booking, booking.hotelId?.name, rm?.roomName),
+    }),
+    emailRole("admin", {
+      subject: `Payment Received (${booking.bookingReference})`,
+      heading: "Customer Payment Received",
+      body: `<p><b>${req.user.name}</b> paid <b>PKR ${amt.toLocaleString()}</b> online for ${booking.bookingReference}.</p>`,
+    }),
+  ]);
   res.json({ booking });
 };
 
@@ -120,12 +122,16 @@ exports.submitServiceRequest = async (req, res) => {
 
   // Receptionist: Customer special request; Staff/HK: task email; Admin if complaint
   const reqBody = `<p><b>Guest:</b> ${req.user.name} (${roomNumber ? `Room #${roomNumber}` : "-"})<br/><b>Category:</b> ${category || "General"}<br/><b>Subject:</b> ${subject}<br/><b>Details:</b> ${message || "-"}</p>`;
-  emailRole("receptionist", { subject: `Customer Request: ${subject}`, heading: "Customer Special Request", body: reqBody });
-  if (type === "laundry") emailRole("housekeeping", { subject: `Cleaning / Laundry Request: ${subject}`, heading: "New Guest Housekeeping Request", body: reqBody });
-  else emailRole("staff", { subject: `New Guest Service Task: ${subject}`, heading: "New Assigned Service Request", body: reqBody });
+  const jobs = [
+    emailRole("receptionist", { subject: `Customer Request: ${subject}`, heading: "Customer Special Request", body: reqBody }),
+    type === "laundry"
+      ? emailRole("housekeeping", { subject: `Cleaning / Laundry Request: ${subject}`, heading: "New Guest Housekeeping Request", body: reqBody })
+      : emailRole("staff", { subject: `New Guest Service Task: ${subject}`, heading: "New Assigned Service Request", body: reqBody }),
+  ];
   if ((category || "").toLowerCase().includes("complaint") || type === "maintenance") {
-    emailRole("admin", { subject: `Customer Complaint / Maintenance: ${subject}`, heading: "Customer Complaint Alert", body: reqBody });
+    jobs.push(emailRole("admin", { subject: `Customer Complaint / Maintenance: ${subject}`, heading: "Customer Complaint Alert", body: reqBody }));
   }
+  await Promise.allSettled(jobs);
   res.status(201).json({ request: item });
 };
 
@@ -181,7 +187,7 @@ exports.contactInquiry = async (req, res) => {
     subject,
     message: `${message}\n[Email: ${email}${phone ? `, Phone: ${phone}` : ""}]`,
   });
-  emailRole("admin", {
+  await emailRole("admin", {
     subject: `Contact Inquiry: ${subject}`,
     heading: "New Website Contact Inquiry",
     body: `<p><b>From:</b> ${name} (${email}${phone ? ` • ${phone}` : ""})<br/><b>Subject:</b> ${subject}</p><p>${message}</p>`,

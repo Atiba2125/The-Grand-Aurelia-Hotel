@@ -31,21 +31,22 @@ exports.register = async (req, res) => {
   await logUser(user, "Auth", "Registered account", `${user.email} (${user.role})`);
 
   const verifyUrl = `${process.env.CLIENT_URL}/verify-email/${verificationToken}`;
-  // Customer Welcome + Email Verification Link
-  sendMail({
-    to: user.email,
-    subject: "Welcome & Verify Your Email",
-    heading: `Welcome to The Grand Aurelia Hotel, ${user.name}!`,
-    body: `<p>Your account has been created successfully. Please verify your email address to activate all guest benefits.</p>`,
-    ctaText: "Verify Email Address",
-    ctaUrl: verifyUrl,
-  });
-  // Admin New Customer Registration Alert
-  emailRole("admin", {
-    subject: `New ${user.role} Registered`,
-    heading: "New Account Registration Alert",
-    body: `<p><b>Name:</b> ${user.name}<br/><b>Email:</b> ${user.email}<br/><b>Role:</b> ${user.role}<br/><b>Phone:</b> ${user.phone || "-"}</p>`,
-  });
+  // Await emails in parallel so Vercel serverless doesn't kill them before SMTP completes
+  await Promise.allSettled([
+    sendMail({
+      to: user.email,
+      subject: "Welcome & Verify Your Email",
+      heading: `Welcome to The Grand Aurelia Hotel, ${user.name}!`,
+      body: `<p>Your account has been created successfully. Please verify your email address to activate all guest benefits.</p>`,
+      ctaText: "Verify Email Address",
+      ctaUrl: verifyUrl,
+    }),
+    emailRole("admin", {
+      subject: `New ${user.role} Registered`,
+      heading: "New Account Registration Alert",
+      body: `<p><b>Name:</b> ${user.name}<br/><b>Email:</b> ${user.email}<br/><b>Role:</b> ${user.role}<br/><b>Phone:</b> ${user.phone || "-"}</p>`,
+    }),
+  ]);
 
   res.status(201).json({ token: makeToken(user), user: safeUser(user) });
 };
@@ -107,7 +108,7 @@ exports.forgotPassword = async (req, res) => {
   await user.save();
   await logUser(user, "Auth", "Requested password reset", user.email);
   const resetUrl = `${process.env.CLIENT_URL}/forgot-password?email=${encodeURIComponent(user.email)}&code=${resetCode}`;
-  sendMail({
+  await sendMail({
     to: user.email,
     subject: "Password Reset Request",
     heading: "Reset Your Password",

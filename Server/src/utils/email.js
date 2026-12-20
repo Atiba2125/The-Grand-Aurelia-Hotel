@@ -1,12 +1,21 @@
 const nodemailer = require("nodemailer");
 const { User } = require("../models");
 
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST || "smtp.gmail.com",
-  port: Number(process.env.SMTP_PORT) || 465,
-  secure: (Number(process.env.SMTP_PORT) || 465) === 465,
-  auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-});
+const getTransporter = () => {
+  const port = Number(process.env.SMTP_PORT) || 465;
+  const pass = String(process.env.SMTP_PASS || "").replace(/\s+/g, "");
+  return nodemailer.createTransport({
+    host: process.env.SMTP_HOST || "smtp.gmail.com",
+    port,
+    secure: port === 465,
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 10000,
+    auth: { user: process.env.SMTP_USER, pass },
+  });
+};
+
+const transporter = getTransporter();
 
 const wrapHtml = ({ heading, body, ctaText, ctaUrl }) => `
   <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #ececec;background:#ffffff;">
@@ -25,11 +34,14 @@ const wrapHtml = ({ heading, body, ctaText, ctaUrl }) => `
   </div>
 `;
 
-// Safe fire-and-forget mail sender (never crashes API requests)
+// Safe mail sender (never crashes API requests; always await on Vercel/serverless!)
 async function sendMail({ to, subject, heading, body, ctaText, ctaUrl }) {
-  if (!to || !process.env.SMTP_USER || !process.env.SMTP_PASS) return false;
+  if (!to || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
+    console.warn("Email skipped: missing recipient or SMTP_USER/SMTP_PASS env vars");
+    return false;
+  }
   try {
-    await transporter.sendMail({
+    await getTransporter().sendMail({
       from: process.env.SMTP_FROM || process.env.SMTP_USER,
       to,
       subject: `${subject} — The Grand Aurelia Hotel`,
@@ -46,9 +58,11 @@ async function sendMail({ to, subject, heading, body, ctaText, ctaUrl }) {
 async function emailRole(role, payload) {
   try {
     const users = await User.find({ role, accountStatus: "active" }).select("email");
-    const emails = users.map((u) => u.email).filter(Boolean);
-    if (!emails.length) return false;
-    return await sendMail({ ...payload, to: emails.join(",") });
+    const emails = new Set(users.map((u) => u.email).filter(Boolean));
+    // Ensure Admin alerts also reach the hotel's real inbox (SMTP_USER)
+    if (role === "admin" && process.env.SMTP_USER) emails.add(process.env.SMTP_USER);
+    if (!emails.size) return false;
+    return await sendMail({ ...payload, to: [...emails].join(",") });
   } catch (err) {
     console.error("emailRole error:", err.message);
     return false;

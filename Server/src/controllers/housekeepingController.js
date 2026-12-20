@@ -126,7 +126,7 @@ exports.inspectRoom = async (req, res) => {
   });
   await log(req, "Room Inspection", `Inspection ${result === "approved" ? "Passed" : "Failed"}`, room.roomName);
   if (result === "needs_reclean") {
-    emailRole("housekeeping", {
+    await emailRole("housekeeping", {
       subject: `Room Inspection Failed — ${room.roomName} (#${room.roomNumber || "-"})`,
       heading: "Room Inspection Failure — Urgent Re-Clean",
       body: `<p>Room <b>${room.roomName}</b> (#${room.roomNumber || "-"}) failed inspection and has been sent back for urgent re-cleaning.<br/><b>Remarks:</b> ${remarks || "-"}<br/><b>Damaged Items:</b> ${damagedItems || "None"}</p>`,
@@ -163,7 +163,7 @@ exports.createMaintenance = async (req, res) => {
   });
   await Notification.create({ userId: req.user._id, title: `Maintenance Submitted: ${subject}`, message: message || category, type: "maintenance" });
   await log(req, "Maintenance", "Submitted maintenance request", `${category}: ${subject}`);
-  emailRole("staff", {
+  await emailRole("staff", {
     subject: `New Maintenance Task: ${subject}`,
     heading: "New Maintenance Request from Housekeeping",
     body: `<p><b>Room:</b> #${roomNumber || "-"}<br/><b>Category:</b> ${category}<br/><b>Issue:</b> ${subject}<br/><b>Details:</b> ${message || "-"}</p>`,

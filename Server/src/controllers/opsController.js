@@ -109,7 +109,7 @@ exports.createTask = async (req, res) => {
   await ActivityLog.create({ actorId: req.user._id, actorName: req.user.name, actorRole: req.user.role, module: "Tasks", action: "Assigned task", details: `${title} (${task.assignedRole})` });
   const role = task.assignedRole;
   const urgent = task.isUrgent || task.priority === "high";
-  emailRole(role, {
+  await emailRole(role, {
     subject: role === "housekeeping" ? `${urgent ? "Urgent " : ""}Cleaning Assignment: ${title}` : `New Task Assigned: ${title}`,
     heading: role === "housekeeping" ? (urgent ? "Urgent Cleaning Request" : "New Room Cleaning Assignment") : "New Task Assignment",
     body: `<p><b>Task:</b> ${title}<br/><b>Priority:</b> ${task.priority}<br/><b>Details:</b> ${description || "-"}</p>`,
@@ -122,7 +122,7 @@ exports.updateTask = async (req, res) => {
   if (!["pending", "in_progress", "done"].includes(status)) throw httpError(400, "Invalid task status");
   const task = await Task.findByIdAndUpdate(req.params.id, { status }, { new: true });
   if (!task) throw httpError(404, "Task not found");
-  emailRole(task.assignedRole || "staff", {
+  await emailRole(task.assignedRole || "staff", {
     subject: `Task Updated: ${task.title}`,
     heading: "Task Update Notification",
     body: `<p>Task <b>${task.title}</b> status changed to <b>${status.replace("_", " ")}</b>.</p>`,

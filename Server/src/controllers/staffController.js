@@ -65,7 +65,7 @@ exports.updateTask = async (req, res) => {
     await Notification.create({ userId: req.user._id, title: `Task Problem Reported: ${task.title}`, message: problemReport, type: "staff" });
   }
   await log(req, "Staff Tasks", `Updated task to ${task.status}`, task.title);
-  emailRole("staff", {
+  await emailRole("staff", {
     subject: `Task Update: ${task.title}`,
     heading: "Task Status Updated",
     body: `<p><b>${req.user.name}</b> updated task <b>${task.title}</b> to <b>${task.status.replace("_", " ")}</b>.<br/>Notes: ${task.notes || task.problemReport || "-"}</p>`,
@@ -171,7 +171,7 @@ exports.updateMaintenance = async (req, res) => {
     await Room.findByIdAndUpdate(item.roomId, { cleaningStatus: "clean", housekeepingNote: responseNotes || "Repair completed" });
   }
   await log(req, "Maintenance", `Repair marked ${item.status}`, item.subject);
-  emailRole("housekeeping", {
+  await emailRole("housekeeping", {
     subject: `Maintenance Update: ${item.subject}`,
     heading: "Maintenance Request Update",
     body: `<p>Maintenance issue <b>${item.subject}</b> (Room #${item.roomNumber || "-"}) is now <b>${item.status.replace("_", " ")}</b>.<br/>Notes: ${item.responseNotes || "-"}</p>`,

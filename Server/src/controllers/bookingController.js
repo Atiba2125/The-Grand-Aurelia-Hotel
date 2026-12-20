@@ -76,47 +76,50 @@ exports.create = async (req, res) => {
   await notify(hotel.ownerId, "New booking", `New booking ${booking.bookingReference} for ${hotel.name}.`, "booking");
   await ActivityLog.create({ actorId: req.user._id, actorName: req.user.name, actorRole: req.user.role, module: "Bookings", action: "Created booking", details: `${booking.bookingReference} (${hotel.name})` });
 
-  // Customer: Booking Confirmation (+ Invoice if paid online)
+  // Customer, Admin & Receptionist emails (awaited in parallel for serverless reliability)
   const guestEmail = booking.guestDetails?.email || req.user.email;
-  sendMail({
-    to: guestEmail,
-    subject: `Booking Confirmed (${booking.bookingReference})`,
-    heading: "Your Reservation is Confirmed!",
-    body: `<p>Dear ${booking.guestDetails?.name}, your stay at <b>${hotel.name}</b> (${room.roomName}) from <b>${checkIn.toLocaleDateString()}</b> to <b>${checkOut.toLocaleDateString()}</b> is confirmed.</p><p><b>Reference:</b> ${booking.bookingReference}<br/><b>Total Amount:</b> PKR ${totalAmount.toLocaleString()}</p>`,
-    ctaText: "View Booking",
-    ctaUrl: `${process.env.CLIENT_URL}/bookings/${booking._id}`,
-  });
-  if (isOnline) {
-    sendMail({
-      to: guestEmail,
-      subject: `Payment Confirmation & Invoice (${booking.bookingReference})`,
-      heading: "Payment Received — Official Invoice",
-      body: invoiceBody(booking, hotel.name, room.roomName),
-    });
-    emailRole("admin", {
-      subject: `Payment Received (${booking.bookingReference})`,
-      heading: "Online Payment Received",
-      body: `<p><b>${booking.guestDetails?.name}</b> paid <b>PKR ${totalAmount.toLocaleString()}</b> online for ${hotel.name} (${room.roomName}).</p>`,
-    });
-  }
-
-  // Admin & Receptionist: New Booking Alert
   const newBookingMsg = {
     subject: `New Booking (${booking.bookingReference})`,
     heading: "New Room Booking Alert",
     body: `<p><b>Guest:</b> ${booking.guestDetails?.name} (${booking.guestDetails?.phone || "-"})<br/><b>Room:</b> ${room.roomName} × ${roomsBooked} at ${hotel.name}<br/><b>Dates:</b> ${checkIn.toLocaleDateString()} → ${checkOut.toLocaleDateString()}<br/><b>Total:</b> PKR ${totalAmount.toLocaleString()}</p>`,
   };
-  emailRole("admin", newBookingMsg);
-  emailRole("receptionist", newBookingMsg);
-
-  // Admin: Low Room Availability Alert (if <= 1 room remaining)
-  if (available - roomsBooked <= 1) {
-    emailRole("admin", {
-      subject: `Low Room Availability — ${room.roomName}`,
-      heading: "Low Room Availability Alert",
-      body: `<p>Only <b>${Math.max(available - roomsBooked, 0)}</b> unit(s) of <b>${room.roomName}</b> (${hotel.name}) remain available for ${checkIn.toLocaleDateString()} – ${checkOut.toLocaleDateString()}.</p>`,
-    });
+  const mailJobs = [
+    sendMail({
+      to: guestEmail,
+      subject: `Booking Confirmed (${booking.bookingReference})`,
+      heading: "Your Reservation is Confirmed!",
+      body: `<p>Dear ${booking.guestDetails?.name}, your stay at <b>${hotel.name}</b> (${room.roomName}) from <b>${checkIn.toLocaleDateString()}</b> to <b>${checkOut.toLocaleDateString()}</b> is confirmed.</p><p><b>Reference:</b> ${booking.bookingReference}<br/><b>Total Amount:</b> PKR ${totalAmount.toLocaleString()}</p>`,
+      ctaText: "View Booking",
+      ctaUrl: `${process.env.CLIENT_URL}/bookings/${booking._id}`,
+    }),
+    emailRole("admin", newBookingMsg),
+    emailRole("receptionist", newBookingMsg),
+  ];
+  if (isOnline) {
+    mailJobs.push(
+      sendMail({
+        to: guestEmail,
+        subject: `Payment Confirmation & Invoice (${booking.bookingReference})`,
+        heading: "Payment Received — Official Invoice",
+        body: invoiceBody(booking, hotel.name, room.roomName),
+      }),
+      emailRole("admin", {
+        subject: `Payment Received (${booking.bookingReference})`,
+        heading: "Online Payment Received",
+        body: `<p><b>${booking.guestDetails?.name}</b> paid <b>PKR ${totalAmount.toLocaleString()}</b> online for ${hotel.name} (${room.roomName}).</p>`,
+      })
+    );
   }
+  if (available - roomsBooked <= 1) {
+    mailJobs.push(
+      emailRole("admin", {
+        subject: `Low Room Availability — ${room.roomName}`,
+        heading: "Low Room Availability Alert",
+        body: `<p>Only <b>${Math.max(available - roomsBooked, 0)}</b> unit(s) of <b>${room.roomName}</b> (${hotel.name}) remain available for ${checkIn.toLocaleDateString()} – ${checkOut.toLocaleDateString()}.</p>`,
+      })
+    );
+  }
+  await Promise.allSettled(mailJobs);
 
   res.status(201).json({ booking });
 };
@@ -164,9 +167,11 @@ exports.cancel = async (req, res) => {
 
   // Customer, Admin & Receptionist: Booking Cancellation Email
   const cancelBody = `<p>Booking <b>${booking.bookingReference}</b> for <b>${booking.guestDetails?.name}</b> at ${booking.hotelId?.name} (${booking.roomId?.roomName}) has been cancelled.</p>`;
-  sendMail({ to: booking.guestDetails?.email || booking.userId?.email, subject: `Booking Cancelled (${booking.bookingReference})`, heading: "Booking Cancellation Confirmation", body: cancelBody });
-  emailRole("admin", { subject: `Booking Cancelled (${booking.bookingReference})`, heading: "Booking Cancellation Alert", body: cancelBody });
-  emailRole("receptionist", { subject: `Booking Cancelled (${booking.bookingReference})`, heading: "Booking Cancellation Alert", body: cancelBody });
+  await Promise.allSettled([
+    sendMail({ to: booking.guestDetails?.email || booking.userId?.email, subject: `Booking Cancelled (${booking.bookingReference})`, heading: "Booking Cancellation Confirmation", body: cancelBody }),
+    emailRole("admin", { subject: `Booking Cancelled (${booking.bookingReference})`, heading: "Booking Cancellation Alert", body: cancelBody }),
+    emailRole("receptionist", { subject: `Booking Cancelled (${booking.bookingReference})`, heading: "Booking Cancellation Alert", body: cancelBody }),
+  ]);
 
   res.json({ booking });
 };

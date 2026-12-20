@@ -63,6 +63,15 @@ export default function RoomDetails() {
     }
   }, [user]);
 
+  useEffect(() => {
+    if (user?.role === "customer" && room?.hotelId?._id) {
+      api.get("/wishlist").then((r) => {
+        const ids = (r.data.hotels || []).map((h) => String(h._id));
+        setSavedWish(ids.includes(String(room.hotelId._id)));
+      }).catch(() => {});
+    }
+  }, [user, room]);
+
   // Real-time room availability check
   useEffect(() => {
     if (!trip.roomId || trip.checkOut <= trip.checkIn) return;

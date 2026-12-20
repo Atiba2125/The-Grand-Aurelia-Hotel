@@ -54,13 +54,22 @@ exports.overview = async (req, res) => {
   });
 };
 
+const stripSecret = (u) => {
+  const obj = u.toObject ? u.toObject() : { ...u };
+  delete obj.passwordHash;
+  return obj;
+};
+
 // ---------- 2. User Management ----------
 exports.createUser = async (req, res) => {
   const { name, email, password, phone, role, department, shift } = req.body;
   if (!name || !email || !password) throw httpError(400, "Name, email and password are required");
+  if (password.length < 6) throw httpError(400, "Password must be at least 6 characters");
   if (await User.findOne({ email: email.toLowerCase() })) throw httpError(400, "Email already exists");
+  const validRoles = ["customer", "receptionist", "staff", "housekeeping", "admin"];
+  const safeRole = validRoles.includes(role) ? role : "customer";
   const user = await User.create({
-    name, email, phone, role: role || "customer", department: department || "", shift: shift || "",
+    name, email, phone, role: safeRole, department: department || "", shift: shift || "",
     isVerified: true, passwordHash: await bcrypt.hash(password, 10),
   });
   await log(req, "Users", "Created user", `${user.name} (${user.role})`);
@@ -72,7 +81,7 @@ exports.createUser = async (req, res) => {
       body: `<p>Your <b>${user.role}</b> account is active.<br/><b>Department:</b> ${user.department || user.role}<br/><b>Assigned Shift:</b> ${user.shift || "Morning"} Shift</p>`,
     });
   }
-  res.status(201).json({ user });
+  res.status(201).json({ user: stripSecret(user) });
 };
 
 exports.updateUser = async (req, res) => {
@@ -86,7 +95,7 @@ exports.updateUser = async (req, res) => {
   if (department !== undefined) user.department = department;
   if (shift !== undefined) user.shift = shift;
   if (attendanceStatus !== undefined) user.attendanceStatus = attendanceStatus;
-  if (role && user.role !== "admin") user.role = role;
+  if (role && user.role !== "admin" && ["customer", "receptionist", "staff", "housekeeping"].includes(role)) user.role = role;
   if (accountStatus && user.role !== "admin") user.accountStatus = accountStatus;
   await user.save();
   await log(req, "Users", "Updated user", `${user.name} (${user.role})`);
@@ -98,7 +107,7 @@ exports.updateUser = async (req, res) => {
       body: `<p>Hello ${user.name}, your assigned shift has been updated to <b>${user.shift} Shift</b> (${user.department || user.role}).</p>`,
     });
   }
-  res.json({ user });
+  res.json({ user: stripSecret(user) });
 };
 
 exports.deleteUser = async (req, res) => {
@@ -249,14 +258,16 @@ exports.updateBooking = async (req, res) => {
   }
   if (b.checkIn) booking.checkIn = new Date(b.checkIn);
   if (b.checkOut) booking.checkOut = new Date(b.checkOut);
+  if (booking.checkOut <= booking.checkIn) throw httpError(400, "Check-out must be after check-in");
   if (b.guests) booking.guests = Number(b.guests);
   if (b.roomsBooked) booking.roomsBooked = Number(b.roomsBooked);
 
   const nights = Math.max(1, nightsBetween(booking.checkIn, booking.checkOut));
   booking.totalNights = nights;
   booking.subtotal = nights * booking.pricePerNight * booking.roomsBooked;
-  booking.taxes = Math.round(booking.subtotal * 10) / 100;
-  booking.totalAmount = booking.subtotal + booking.taxes;
+  const taxable = Math.max(booking.subtotal - (booking.discountAmount || 0), 0);
+  booking.taxes = Math.round(taxable * 10) / 100;
+  booking.totalAmount = taxable + booking.taxes;
   booking.finalBill = booking.totalAmount + (booking.extraChargesTotal || 0);
 
   await booking.save();
@@ -413,9 +424,11 @@ exports.deleteService = async (req, res) => {
 // ---------- 10. Reviews Reply ----------
 exports.replyReview = async (req, res) => {
   const { adminReply } = req.body;
-  const review = await Review.findByIdAndUpdate(req.params.id, { adminReply, repliedAt: new Date() }, { new: true });
+  if (!adminReply || !String(adminReply).trim()) throw httpError(400, "Reply message is required");
+  const cleanReply = String(adminReply).trim();
+  const review = await Review.findByIdAndUpdate(req.params.id, { adminReply: cleanReply, repliedAt: new Date() }, { new: true });
   if (!review) throw httpError(404, "Review not found");
-  await log(req, "Reviews", "Replied to review", adminReply.slice(0, 40));
+  await log(req, "Reviews", "Replied to review", cleanReply.slice(0, 40));
   res.json({ review });
 };
 

@@ -5,13 +5,6 @@ import { useAuth } from "../../hooks/AuthContext";
 import { errMsg } from "../../services/api";
 import PasswordInput from "../../components/common/PasswordInput";
 
-const roleHome = {
-  staff: "/staff",
-  housekeeping: "/housekeeping",
-  receptionist: "/receptionist",
-  customer: "/my-bookings",
-};
-
 export default function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();

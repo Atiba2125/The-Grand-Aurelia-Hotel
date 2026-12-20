@@ -14,7 +14,6 @@ const staffCtrl = require("../controllers/staffController");
 const custCtrl = require("../controllers/customerController");
 const { runReminders } = require("../jobs/reminders");
 
-const owner = [protect, allow("owner")];
 const admin = [protect, allow("admin")];
 const customer = [protect, allow("customer")];
 const reception = [protect, allow("receptionist", "admin")];
@@ -39,21 +38,20 @@ router.put("/auth/change-password", protect, auth.changePassword);
 router.post("/auth/forgot-password", auth.forgotPassword);
 router.post("/auth/reset-password", auth.resetPassword);
 
-// Public rooms explorer, coupons & hotel services
+// Public rooms explorer, coupons, services & contact
 router.get("/rooms", custCtrl.publicRooms);
 router.get("/coupons/:code", custCtrl.validateCoupon);
 router.get("/services", custCtrl.publicServices);
+router.post("/contact", custCtrl.contactInquiry);
 
-// Hotels (public)
+// Hotels (public & admin)
 router.get("/hotels", hotel.list);
 router.get("/hotels/featured", hotel.featured);
 router.get("/hotels/:id", optionalAuth, hotel.getOne);
 router.get("/hotels/:hotelId/reviews", hotel.reviews);
-// Hotels (owner)
-router.get("/owner/hotels", owner, hotel.myHotels);
-router.post("/hotels", owner, hotel.create);
-router.put("/hotels/:id", protect, allow("owner", "admin"), hotel.update);
-router.delete("/hotels/:id", protect, allow("owner", "admin"), hotel.remove);
+router.post("/hotels", admin, hotel.create);
+router.put("/hotels/:id", admin, hotel.update);
+router.delete("/hotels/:id", admin, hotel.remove);
 // Hotels (admin)
 router.get("/admin/hotels", admin, hotel.adminList);
 router.get("/admin/hotels/pending", admin, hotel.pending);
@@ -62,11 +60,11 @@ router.patch("/admin/hotels/:id/reject", admin, hotel.reject);
 router.patch("/admin/hotels/:id/suspend", admin, hotel.suspend);
 
 // Rooms
-router.post("/hotels/:hotelId/rooms", owner, room.create);
+router.post("/hotels/:hotelId/rooms", admin, room.create);
 router.get("/hotels/:hotelId/rooms", optionalAuth, room.listByHotel);
 router.get("/rooms/:id", room.getOne);
-router.put("/rooms/:id", owner, room.update);
-router.delete("/rooms/:id", owner, room.deactivate);
+router.put("/rooms/:id", admin, room.update);
+router.delete("/rooms/:id", admin, room.deactivate);
 router.get("/rooms/:id/availability", room.availability);
 
 // Bookings
@@ -76,8 +74,6 @@ router.get("/bookings/:id", protect, booking.getOne);
 router.patch("/bookings/:id/cancel", protect, booking.cancel);
 router.post("/bookings/:id/pay-online", customer, custCtrl.payOnline);
 router.get("/bookings/:id/invoice", protect, booking.invoice);
-router.get("/owner/bookings", owner, booking.ownerBookings);
-router.patch("/owner/bookings/:id/status", owner, booking.ownerStatus);
 router.get("/admin/bookings", admin, booking.adminBookings);
 
 // Reviews
@@ -103,7 +99,6 @@ router.get("/notifications", protect, misc.getNotifications);
 router.patch("/notifications/read-all", protect, misc.readAll);
 
 // Dashboards and admin
-router.get("/owner/dashboard", owner, misc.ownerDashboard);
 router.get("/admin/dashboard", admin, misc.adminDashboard);
 router.get("/admin/overview", admin, adminCtrl.overview);
 router.get("/admin/users", admin, misc.adminUsers);

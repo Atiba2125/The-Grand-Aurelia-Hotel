@@ -16,11 +16,11 @@ const roomFields = (b) => ({
   isActive: b.isActive === undefined ? true : b.isActive,
 });
 
-// Owner must own the hotel
+// Admin or hotel owner
 const checkHotelOwner = async (hotelId, user) => {
   const hotel = await Hotel.findById(hotelId);
   if (!hotel) throw httpError(404, "Hotel not found");
-  if (String(hotel.ownerId) !== String(user._id)) throw httpError(403, "This is not your hotel");
+  if (user.role !== "admin" && String(hotel.ownerId) !== String(user._id)) throw httpError(403, "This is not your hotel");
   return hotel;
 };
 
@@ -30,12 +30,12 @@ exports.create = async (req, res) => {
   res.status(201).json({ room });
 };
 
-// Public sees only active rooms. Owner can pass ?all=true to see inactive too.
+// Public sees only active rooms. Admin can pass ?all=true to see inactive too.
 exports.listByHotel = async (req, res) => {
   const filter = { hotelId: req.params.hotelId };
   const hotel = await Hotel.findById(req.params.hotelId);
-  const isOwner = req.user && hotel && String(hotel.ownerId) === String(req.user._id);
-  if (!(isOwner && req.query.all)) filter.isActive = true;
+  const canSeeAll = req.user && (req.user.role === "admin" || (hotel && String(hotel.ownerId) === String(req.user._id)));
+  if (!(canSeeAll && req.query.all)) filter.isActive = true;
   res.json({ rooms: await Room.find(filter) });
 };
 

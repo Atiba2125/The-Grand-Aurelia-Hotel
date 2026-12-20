@@ -3,7 +3,7 @@ const { Booking, Notification } = require("../models");
 exports.httpError = (status, message) => Object.assign(new Error(message), { status });
 
 exports.notify = (userId, title, message, type = "info") =>
-  Notification.create({ userId, title, message, type });
+  userId ? Notification.create({ userId, title, message, type }) : Promise.resolve(null);
 
 exports.escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 

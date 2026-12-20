@@ -1,15 +1,26 @@
 import { useState } from "react";
 import { MapPin, Phone, Mail, Clock, MessageCircle, Globe, Send } from "lucide-react";
+import api, { errMsg } from "../../services/api";
 
 export default function Contact() {
   const [form, setForm] = useState({ name: "", email: "", phone: "", subject: "", message: "" });
-  const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [msg, setMsg] = useState({ type: "", text: "" });
   const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    setSent(true);
-    setForm({ name: "", email: "", phone: "", subject: "", message: "" });
+    setSending(true);
+    setMsg({ type: "", text: "" });
+    try {
+      const res = await api.post("/contact", form);
+      setMsg({ type: "success", text: res.data.message });
+      setForm({ name: "", email: "", phone: "", subject: "", message: "" });
+    } catch (err) {
+      setMsg({ type: "error", text: errMsg(err) });
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -53,7 +64,7 @@ export default function Contact() {
         <form className="box" onSubmit={submit}>
           <div className="section-subtitle">Send A Message</div>
           <h3>Write to Us</h3>
-          {sent && <div className="success">Thank you! Your message has been received. Our concierge team will respond shortly.</div>}
+          {msg.text && <div className={msg.type}>{msg.text}</div>}
           <div className="row">
             <label style={{ flex: 1 }}>Your Name<input name="name" required value={form.name} onChange={change} placeholder="Ali Khan" /></label>
             <label style={{ flex: 1 }}>Email Address<input name="email" type="email" required value={form.email} onChange={change} placeholder="ali@example.com" /></label>
@@ -63,7 +74,7 @@ export default function Contact() {
             <label style={{ flex: 1 }}>Subject<input name="subject" required value={form.subject} onChange={change} placeholder="Reservation Inquiry" /></label>
           </div>
           <label>Message<textarea name="message" rows="4" required value={form.message} onChange={change} placeholder="How can we assist you?" /></label>
-          <button className="btn icon-btn"><Send size={15} /> Send Message</button>
+          <button className="btn icon-btn" disabled={sending}><Send size={15} /> {sending ? "Sending..." : "Send Message"}</button>
         </form>
       </div>
 

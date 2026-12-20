@@ -66,6 +66,12 @@ exports.listGuests = async (req, res) => {
   res.json({ guests: list });
 };
 
+const stripSecret = (u) => {
+  const obj = u.toObject ? u.toObject() : { ...u };
+  delete obj.passwordHash;
+  return obj;
+};
+
 exports.createGuest = async (req, res) => {
   const { name, email, phone, cnicOrPassport, identityVerified } = req.body;
   if (!name || !email) throw httpError(400, "Customer name and email are required");
@@ -76,7 +82,7 @@ exports.createGuest = async (req, res) => {
     role: "customer", passwordHash: await bcrypt.hash("123456", 10),
   });
   await log(req, "Customers", "Registered walk-in customer", guest.name);
-  res.status(201).json({ guest });
+  res.status(201).json({ guest: stripSecret(guest) });
 };
 
 exports.updateGuest = async (req, res) => {
@@ -89,7 +95,7 @@ exports.updateGuest = async (req, res) => {
   if (identityVerified !== undefined) guest.identityVerified = Boolean(identityVerified);
   await guest.save();
   await log(req, "Customers", "Updated customer details", guest.name);
-  res.json({ guest });
+  res.json({ guest: stripSecret(guest) });
 };
 
 exports.verifyGuest = async (req, res) => {
@@ -101,7 +107,7 @@ exports.verifyGuest = async (req, res) => {
   guest.identityVerified = true;
   await guest.save();
   await log(req, "Customers", "Verified guest identity", `${guest.name} (${guest.cnicOrPassport})`);
-  res.json({ guest });
+  res.json({ guest: stripSecret(guest) });
 };
 
 exports.guestHistory = async (req, res) => {
@@ -206,14 +212,16 @@ exports.modifyBooking = async (req, res) => {
   if (assignedRoomNumber !== undefined) booking.assignedRoomNumber = assignedRoomNumber;
   if (checkIn) booking.checkIn = parseDate(checkIn) || booking.checkIn;
   if (checkOut) booking.checkOut = parseDate(checkOut) || booking.checkOut;
+  if (booking.checkOut <= booking.checkIn) throw httpError(400, "Check-out must be after check-in");
   if (guests) booking.guests = Number(guests);
   if (roomsBooked) booking.roomsBooked = Number(roomsBooked);
 
   const nights = Math.max(1, nightsBetween(booking.checkIn, booking.checkOut));
   booking.totalNights = nights;
   booking.subtotal = nights * booking.pricePerNight * booking.roomsBooked;
-  booking.taxes = Math.round(booking.subtotal * 10) / 100;
-  booking.totalAmount = booking.subtotal + booking.taxes;
+  const taxable = Math.max(booking.subtotal - (booking.discountAmount || 0), 0);
+  booking.taxes = Math.round(taxable * 10) / 100;
+  booking.totalAmount = taxable + booking.taxes;
   booking.finalBill = booking.totalAmount + (booking.extraChargesTotal || 0);
 
   await booking.save();
@@ -292,15 +300,17 @@ exports.checkOut = async (req, res) => {
   await booking.save();
 
   // Update room status to dirty & notify housekeeping
-  await Room.findByIdAndUpdate(booking.roomId._id, {
-    cleaningStatus: "dirty",
-    inspectionStatus: "pending",
-    housekeepingNote: `Checked out (Room #${booking.assignedRoomNumber || booking.roomId.roomName}) — Needs cleaning`,
-  });
+  if (booking.roomId?._id) {
+    await Room.findByIdAndUpdate(booking.roomId._id, {
+      cleaningStatus: "dirty",
+      inspectionStatus: "pending",
+      housekeepingNote: `Checked out (Room #${booking.assignedRoomNumber || booking.roomId.roomName}) — Needs cleaning`,
+    });
+  }
   await Task.create({
-    title: `Clean Room after Check-out (#${booking.assignedRoomNumber || booking.roomId.roomName})`,
+    title: `Clean Room after Check-out (#${booking.assignedRoomNumber || booking.roomId?.roomName || "-"})`,
     description: `Guest ${booking.guestDetails?.name} checked out.`,
-    roomId: booking.roomId._id, hotelId: booking.hotelId._id, assignedRole: "housekeeping", priority: "high", createdBy: req.user._id,
+    roomId: booking.roomId?._id, hotelId: booking.hotelId?._id, assignedRole: "housekeeping", priority: "high", createdBy: req.user._id,
   });
   await Notification.create({ userId: req.user._id, title: `Check-out Paid (${booking.bookingReference})`, message: `PKR ${booking.finalBill.toLocaleString()} settled. Room sent for cleaning.`, type: "payment" });
   await log(req, "Check-Out", "Processed check-out", `${booking.bookingReference} — PKR ${booking.finalBill.toLocaleString()}`);

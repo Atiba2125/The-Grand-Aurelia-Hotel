@@ -76,9 +76,8 @@ exports.getOne = async (req, res) => {
   const hotel = await Hotel.findById(req.params.id).populate("ownerId", "name");
   if (!hotel) throw httpError(404, "Hotel not found");
   if (hotel.status !== "approved") {
-    // only owner or admin can see hotels that are not public yet
     const u = req.user;
-    const allowed = u && (u.role === "admin" || String(hotel.ownerId._id) === String(u._id));
+    const allowed = u && (u.role === "admin" || String(hotel.ownerId?._id) === String(u._id));
     if (!allowed) throw httpError(404, "Hotel not found");
   }
   res.json({ hotel });
@@ -107,8 +106,6 @@ exports.getOwnHotel = getOwnHotel;
 exports.update = async (req, res) => {
   const hotel = await getOwnHotel(req);
   Object.assign(hotel, hotelFields(req.body));
-  // after an edit the hotel needs approval again
-  if (req.user.role === "owner") hotel.status = "pending";
   await hotel.save();
   res.json({ hotel });
 };

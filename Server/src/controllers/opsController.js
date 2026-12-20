@@ -1,4 +1,4 @@
-const { Room, Booking, Task } = require("../models");
+const { Room, Booking, Task, ActivityLog } = require("../models");
 const { httpError, notify } = require("../utils");
 const { emailRole } = require("../utils/email");
 
@@ -87,7 +87,7 @@ exports.listTasks = async (req, res) => {
 };
 
 exports.createTask = async (req, res) => {
-  const { title, description, roomId, assignedRole, priority } = req.body;
+  const { title, description, roomId, assignedRole, assignedTo, priority, deadline, isUrgent } = req.body;
   if (!title) throw httpError(400, "Task title is required");
   let hotelId;
   if (roomId) {
@@ -100,14 +100,18 @@ exports.createTask = async (req, res) => {
     roomId: roomId || undefined,
     hotelId,
     assignedRole: assignedRole || "staff",
+    assignedTo: assignedTo || undefined,
     priority: priority || "medium",
+    deadline: deadline ? new Date(deadline) : undefined,
+    isUrgent: Boolean(isUrgent || priority === "high"),
     createdBy: req.user._id,
   });
+  await ActivityLog.create({ actorId: req.user._id, actorName: req.user.name, actorRole: req.user.role, module: "Tasks", action: "Assigned task", details: `${title} (${task.assignedRole})` });
   const role = task.assignedRole;
-  const isUrgent = task.priority === "high";
+  const urgent = task.isUrgent || task.priority === "high";
   emailRole(role, {
-    subject: role === "housekeeping" ? `${isUrgent ? "Urgent " : ""}Cleaning Assignment: ${title}` : `New Task Assigned: ${title}`,
-    heading: role === "housekeeping" ? (isUrgent ? "Urgent Cleaning Request" : "New Room Cleaning Assignment") : "New Task Assignment",
+    subject: role === "housekeeping" ? `${urgent ? "Urgent " : ""}Cleaning Assignment: ${title}` : `New Task Assigned: ${title}`,
+    heading: role === "housekeeping" ? (urgent ? "Urgent Cleaning Request" : "New Room Cleaning Assignment") : "New Task Assignment",
     body: `<p><b>Task:</b> ${title}<br/><b>Priority:</b> ${task.priority}<br/><b>Details:</b> ${description || "-"}</p>`,
   });
   res.status(201).json({ task });

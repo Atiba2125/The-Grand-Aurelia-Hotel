@@ -169,3 +169,22 @@ exports.customerNotifications = async (req, res) => {
   const all = [...reminders, ...notifs, ...offers];
   res.json({ notifications: type === "all" ? all : all.filter((n) => n.type === type) });
 };
+
+// 10. Public Contact Us Form (saves inquiry & emails Admin)
+exports.contactInquiry = async (req, res) => {
+  const { name, email, phone, subject, message } = req.body;
+  if (!name || !email || !subject || !message) throw httpError(400, "Name, email, subject and message are required");
+  await GuestRequest.create({
+    guestName: name,
+    type: "customer_request",
+    category: "Contact Inquiry",
+    subject,
+    message: `${message}\n[Email: ${email}${phone ? `, Phone: ${phone}` : ""}]`,
+  });
+  emailRole("admin", {
+    subject: `Contact Inquiry: ${subject}`,
+    heading: "New Website Contact Inquiry",
+    body: `<p><b>From:</b> ${name} (${email}${phone ? ` • ${phone}` : ""})<br/><b>Subject:</b> ${subject}</p><p>${message}</p>`,
+  });
+  res.status(201).json({ message: "Thank you! Your message has been sent to our concierge team." });
+};

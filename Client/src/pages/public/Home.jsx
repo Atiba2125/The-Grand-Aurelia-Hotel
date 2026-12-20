@@ -42,7 +42,7 @@ const steps = [
 const reviews = [
   ["Ayesha K.", "Lahore", "Booking took two minutes and the room was exactly as shown. Highly recommended."],
   ["Daniel R.", "Dubai", "Great prices and a clean interface. I found a perfect hotel for my family easily."],
-  ["Hamza S.", "Karachi", "As an owner, managing rooms and reservations here is simple and fast."],
+  ["Hamza S.", "Karachi", "The rooftop pool, room service, and check-in hospitality felt truly five-star."],
 ];
 
 export default function Home() {

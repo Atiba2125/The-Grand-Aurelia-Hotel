@@ -101,7 +101,7 @@ exports.adminDashboard = async (req, res) => {
   const bookings = await Booking.find();
   res.json({
     customers: await User.countDocuments({ role: "customer" }),
-    owners: await User.countDocuments({ role: "owner" }),
+    employees: await User.countDocuments({ role: { $in: ["receptionist", "staff", "housekeeping"] } }),
     hotels: await Hotel.countDocuments(),
     pendingHotels: await Hotel.countDocuments({ status: "pending" }),
     bookings: bookings.length,

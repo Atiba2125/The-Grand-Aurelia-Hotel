@@ -13,7 +13,6 @@ export default function ForgotPassword() {
   const [email, setEmail] = useState(qEmail);
   const [code, setCode] = useState(qCode);
   const [newPassword, setNewPassword] = useState("");
-  const [demoCode, setDemoCode] = useState("");
   const [msg, setMsg] = useState({ type: "", text: "" });
 
   const requestCode = async (e) => {
@@ -21,7 +20,6 @@ export default function ForgotPassword() {
     setMsg({ type: "", text: "" });
     try {
       const res = await api.post("/auth/forgot-password", { email });
-      setDemoCode(res.data.resetCode || "");
       setMsg({ type: "success", text: res.data.message });
       setStep(2);
     } catch (err) { setMsg({ type: "error", text: errMsg(err) }); }
@@ -61,12 +59,7 @@ export default function ForgotPassword() {
             <div className="section-subtitle">Step 2 of 2</div>
             <h2>Set New Password</h2>
             {msg.text && <div className={msg.type}>{msg.text}</div>}
-            {demoCode && (
-              <div className="box" style={{ background: "var(--cream)", padding: 12, marginBottom: 14 }}>
-                <span className="muted">Dev Demo Reset Code:</span> <b style={{ color: "var(--gold)", fontSize: 18 }}>{demoCode}</b>
-              </div>
-            )}
-            <label>6-Digit Reset Code<input required placeholder="Enter code" value={code} onChange={(e) => setCode(e.target.value)} /></label>
+            <label>6-Digit Reset Code<input required placeholder="Enter code from your email" value={code} onChange={(e) => setCode(e.target.value)} /></label>
             <label>New Password (min 6 characters)<PasswordInput required minLength="6" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} /></label>
             <button className="btn" style={{ width: "100%" }}>Reset Password</button>
             <p className="muted center" style={{ marginTop: 18 }}><Link to="/login" style={{ color: "var(--gold)", fontWeight: 600 }}>← Back to Sign In</Link></p>

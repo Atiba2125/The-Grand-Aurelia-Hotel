@@ -115,7 +115,7 @@ exports.forgotPassword = async (req, res) => {
     ctaText: "Reset Password",
     ctaUrl: resetUrl,
   });
-  res.json({ message: "Password reset link & code sent to your email (valid 15 mins).", resetCode });
+  res.json({ message: "Password reset link & 6-digit code sent to your email (valid 15 mins)." });
 };
 
 exports.resetPassword = async (req, res) => {

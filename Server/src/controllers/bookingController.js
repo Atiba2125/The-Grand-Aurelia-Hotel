@@ -126,14 +126,13 @@ exports.myBookings = async (req, res) => {
   res.json({ bookings });
 };
 
-// Customer: own booking, Owner: booking of own hotel, Admin: any
+// Customer: own booking, Admin/Receptionist: any
 const loadBooking = async (req) => {
   const booking = await Booking.findById(req.params.id).populate(populate);
   if (!booking) throw httpError(404, "Booking not found");
   const u = req.user;
-  const isCustomer = String(booking.userId._id) === String(u._id);
-  const isOwner = u.role === "owner" && String(booking.hotelId.ownerId) === String(u._id);
-  if (!isCustomer && !isOwner && !["admin", "receptionist"].includes(u.role)) throw httpError(403, "Not allowed");
+  const isCustomer = String(booking.userId?._id) === String(u._id);
+  if (!isCustomer && !["admin", "receptionist"].includes(u.role)) throw httpError(403, "Not allowed");
   return { booking, isCustomer };
 };
 
@@ -159,8 +158,8 @@ exports.cancel = async (req, res) => {
   }
   await booking.save();
 
-  await notify(booking.userId._id, "Booking Cancelled", `Booking ${booking.bookingReference} was cancelled.`, "cancellation");
-  await notify(booking.hotelId.ownerId, "Booking Cancelled", `Booking ${booking.bookingReference} was cancelled.`, "cancellation");
+  await notify(booking.userId?._id, "Booking Cancelled", `Booking ${booking.bookingReference} was cancelled.`, "cancellation");
+  await notify(booking.hotelId?.ownerId, "Booking Cancelled", `Booking ${booking.bookingReference} was cancelled.`, "cancellation");
   await ActivityLog.create({ actorId: req.user._id, actorName: req.user.name, actorRole: req.user.role, module: "Bookings", action: "Cancelled booking", details: booking.bookingReference });
 
   // Customer, Admin & Receptionist: Booking Cancellation Email

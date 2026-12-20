@@ -1,15 +1,23 @@
+
 import axios from "axios";
 
-const api = axios.create({ baseURL: "/api/v1" });
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || "https://server-umber-theta.vercel.app/api/v1",
+});
 
-// send the token with every request
+// Send token with every request
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");
-  if (token) config.headers.Authorization = `Bearer ${token}`;
+
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+
   return config;
 });
 
-// get a readable message from an error
-export const errMsg = (err) => err.response?.data?.message || err.message;
+// Get readable error message
+export const errMsg = (err) =>
+  err.response?.data?.message || err.message;
 
 export default api;

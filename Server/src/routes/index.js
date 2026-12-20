@@ -23,7 +23,7 @@ const team = [protect, allow("admin", "staff", "housekeeping", "receptionist")];
 
 // File Upload (images only -> /uploads/filename)
 router.post("/upload", protect, upload.array("images", 6), (req, res) => {
-  const urls = (req.files || []).map((f) => `/uploads/${f.filename}`);
+  const urls = (req.files || []).map((f) => f.path);
   res.status(201).json({ urls });
 });
 

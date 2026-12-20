@@ -23,7 +23,7 @@
   );
 
   app.use(express.json());
-  app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
+
 
   app.get("/api/v1/health", (req, res) => {
     res.json({ status: "ok" });

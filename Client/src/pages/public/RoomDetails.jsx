@@ -3,6 +3,7 @@ import { useParams, useSearchParams, useNavigate, Link } from "react-router-dom"
 import { Heart, Download, Tag } from "lucide-react";
 import api, { errMsg } from "../../services/api";
 import { useAuth } from "../../hooks/AuthContext";
+import { useSite, formatTime12 } from "../../hooks/SiteContext";
 import { today } from "../../components/hotel/SearchBar";
 import { downloadBookingPdf } from "../../utils/downloadPdf";
 
@@ -18,7 +19,11 @@ export default function RoomDetails() {
   const { id } = useParams();
   const [params] = useSearchParams();
   const { user } = useAuth();
+  const { site } = useSite();
   const navigate = useNavigate();
+  const currency = site.currency || "PKR";
+  const taxPct = site.taxRate ?? 10;
+  const activeCoupons = (site.offers || []).filter((o) => o.isActive !== false && o.code);
 
   const [room, setRoom] = useState(null);
   const [allRooms, setAllRooms] = useState([]);
@@ -89,7 +94,7 @@ export default function RoomDetails() {
   const activeRoom = allRooms.find((r) => r._id === trip.roomId) || room;
   const subtotal = activeRoom.pricePerNight * nights * trip.roomsBooked;
   const discount = coupon ? Math.round((subtotal * coupon.percent) / 100) : 0;
-  const tax = Math.round((subtotal - discount) * 0.1);
+  const tax = Math.round((subtotal - discount) * (taxPct / 100));
   const total = subtotal - discount + tax;
   const canBook = avail !== null && avail >= trip.roomsBooked && nights > 0 && trip.guests <= activeRoom.maxGuests * trip.roomsBooked;
 
@@ -158,7 +163,7 @@ export default function RoomDetails() {
           </div>
           <div className="section-subtitle" style={{ marginTop: 10 }}>{room.hotelId?.name} • {room.hotelId?.city}</div>
           <h1 style={{ fontSize: 38, marginBottom: 8 }}>{room.roomName}</h1>
-          <div className="price" style={{ fontSize: 28, marginBottom: 14 }}>PKR {room.pricePerNight.toLocaleString()} <span className="muted">/ Night</span></div>
+          <div className="price" style={{ fontSize: 28, marginBottom: 14 }}>{currency} {room.pricePerNight.toLocaleString()} <span className="muted">/ Night</span></div>
           <p>{room.description || "Elegantly appointed luxury accommodation with signature Grand Aurelia hospitality."}</p>
           <div className="line" />
           <p><b>Maximum Guest Capacity:</b> {room.maxGuests} Guests</p>
@@ -176,7 +181,13 @@ export default function RoomDetails() {
               <span key={a} className="tag">{a}</span>
             ))}
           </div>
-          {room.hotelId?.policies && <p className="muted" style={{ marginTop: 16 }}><b>Policy:</b> {room.hotelId.policies}</p>}
+          <div className="line" />
+          <p className="muted" style={{ fontSize: 13 }}>
+            <b>Check-in:</b> {formatTime12(site.checkInTime)} &nbsp;|&nbsp; <b>Check-out:</b> {formatTime12(site.checkOutTime)}<br />
+            <b>Booking Info:</b> {site.bookingInfo}<br />
+            <b>Policies:</b> {room.hotelId?.policies || site.bookingPolicies}<br />
+            <b>Cancellation:</b> {site.cancellationPolicy}
+          </p>
         </div>
       </div>
 
@@ -230,9 +241,9 @@ export default function RoomDetails() {
                 <button type="button" className="btn small primary" onClick={() => applyCoupon()}>Apply Coupon</button>
               </div>
               <div className="demo-grid" style={{ marginTop: 8 }}>
-                {[["AURELIA20", "20% Off"], ["FAMILY15", "15% Off"], ["WELCOME10", "10% Off"]].map(([c, lbl]) => (
-                  <button key={c} type="button" className="demo-btn icon-inline" onClick={() => applyCoupon(c)}>
-                    <Tag size={12} /> {c} ({lbl})
+                {activeCoupons.map((o) => (
+                  <button key={o.code} type="button" className="demo-btn icon-inline" onClick={() => applyCoupon(o.code)}>
+                    <Tag size={12} /> {o.code} ({o.percent}% Off)
                   </button>
                 ))}
               </div>
@@ -247,10 +258,10 @@ export default function RoomDetails() {
 
           <table>
             <tbody>
-              <tr><td>PKR {activeRoom.pricePerNight.toLocaleString()} × {nights} night(s) × {trip.roomsBooked} room(s)</td><td>PKR {subtotal.toLocaleString()}</td></tr>
-              {discount > 0 && <tr><td style={{ color: "#2e6b40" }}>Discount ({coupon.code} — {coupon.percent}%)</td><td style={{ color: "#2e6b40" }}>-PKR {discount.toLocaleString()}</td></tr>}
-              <tr><td>Taxes (10%)</td><td>PKR {tax.toLocaleString()}</td></tr>
-              <tr><td><b>Total Booking Amount</b></td><td><b style={{ color: "var(--gold)", fontSize: 20 }}>PKR {total.toLocaleString()}</b></td></tr>
+              <tr><td>{currency} {activeRoom.pricePerNight.toLocaleString()} × {nights} night(s) × {trip.roomsBooked} room(s)</td><td>{currency} {subtotal.toLocaleString()}</td></tr>
+              {discount > 0 && <tr><td style={{ color: "#2e6b40" }}>Discount ({coupon.code} — {coupon.percent}%)</td><td style={{ color: "#2e6b40" }}>-{currency} {discount.toLocaleString()}</td></tr>}
+              <tr><td>Taxes ({taxPct}%)</td><td>{currency} {tax.toLocaleString()}</td></tr>
+              <tr><td><b>Total Booking Amount</b></td><td><b style={{ color: "var(--gold)", fontSize: 20 }}>{currency} {total.toLocaleString()}</b></td></tr>
             </tbody>
           </table>
         </div>

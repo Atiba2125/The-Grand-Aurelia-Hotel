@@ -1,8 +1,8 @@
-const { Hotel, Room, Booking, Review, Service, GuestRequest, RoomServiceOrder, Task, Notification, ActivityLog } = require("../models");
+const { Hotel, Room, Booking, Review, Service, GuestRequest, RoomServiceOrder, Task, Notification, ActivityLog, Setting } = require("../models");
 const { httpError, notify, parseDate, availableRooms } = require("../utils");
 const { sendMail, emailRole, invoiceBody } = require("../utils/email");
 
-// Active promo coupons (server-verified)
+// Default fallback promo coupons
 const COUPONS = {
   AURELIA20: { percent: 20, label: "Weekend Luxury Escape — 20% Off" },
   FAMILY15: { percent: 15, label: "Seaside Family Package — 15% Off" },
@@ -10,11 +10,56 @@ const COUPONS = {
 };
 exports.COUPONS = COUPONS;
 
-exports.validateCoupon = (req, res) => {
-  const code = String(req.params.code || "").trim().toUpperCase();
-  const coupon = COUPONS[code];
-  if (!coupon) throw httpError(404, "Invalid coupon code. Try AURELIA20, FAMILY15, or WELCOME10");
-  res.json({ code, ...coupon });
+// Ensure a Settings document exists with populated defaults for all website sections
+async function ensureSiteSettings() {
+  let s = await Setting.findOne();
+  if (!s) s = await Setting.create({});
+  const defaults = new Setting();
+  let dirty = false;
+  for (const key of ["banners", "gallery", "offers", "faqs", "roomCategories", "aboutImages"]) {
+    if (!Array.isArray(s[key]) || s[key].length === 0) {
+      s[key] = defaults[key];
+      dirty = true;
+    }
+  }
+  for (const key of ["mapQuery", "whatsappNumber", "bookingInfo", "cancellationPolicy", "aboutTitle", "aboutIntro", "aboutStory", "aboutMission", "aboutVision"]) {
+    if (!s[key]) {
+      s[key] = defaults[key];
+      dirty = true;
+    }
+  }
+  if (dirty) await s.save();
+  return s;
+}
+exports.ensureSiteSettings = ensureSiteSettings;
+
+// Look up an active discount coupon from Admin Offers first, then fallback defaults
+async function findCoupon(rawCode) {
+  const code = String(rawCode || "").trim().toUpperCase();
+  if (!code) return null;
+  const s = await Setting.findOne().select("offers");
+  const offer = (s?.offers || []).find((o) => o.isActive !== false && String(o.code || "").trim().toUpperCase() === code && Number(o.percent) > 0);
+  if (offer) return { code, percent: Number(offer.percent), label: `${offer.title} — ${offer.percent}% Off` };
+  if (COUPONS[code]) return { code, ...COUPONS[code] };
+  return null;
+}
+exports.findCoupon = findCoupon;
+
+// Public Website Content (controlled by Admin Panel)
+exports.getSiteSettings = async (req, res) => {
+  const s = (await ensureSiteSettings()).toObject();
+  delete s.smtpHost;
+  delete s.smtpPort;
+  delete s.smtpUser;
+  delete s.stripePublicKey;
+  delete s.rolePermissions;
+  res.json({ settings: s });
+};
+
+exports.validateCoupon = async (req, res) => {
+  const coupon = await findCoupon(req.params.code);
+  if (!coupon) throw httpError(404, "Invalid or inactive coupon code");
+  res.json(coupon);
 };
 
 // 2. Customer Room Explorer (search, filter, sort, availability)

@@ -3,6 +3,7 @@ import { Routes, Route, Link, useLocation } from "react-router-dom";
 import { MessageCircle } from "lucide-react";
 import Navbar from "./components/common/Navbar";
 import ProtectedRoute from "./components/common/ProtectedRoute";
+import { useSite } from "./hooks/SiteContext";
 
 import Home from "./pages/public/Home";
 import Hotels from "./pages/public/Hotels";
@@ -83,6 +84,9 @@ const guard = (roles, page) => <ProtectedRoute roles={roles}>{page}</ProtectedRo
 
 export default function App() {
   const { pathname } = useLocation();
+  const { site } = useSite();
+  const siteName = site.siteName || "The Grand Aurelia Hotel";
+  const waNum = String(site.whatsappNumber || "923008554444").replace(/[^\d]/g, "");
   const isConsole = pathname.startsWith("/admin") || pathname.startsWith("/receptionist") || pathname.startsWith("/housekeeping") || pathname.startsWith("/staff") || pathname.startsWith("/my-bookings");
   const isAuth = pathname === "/login" || pathname === "/register" || pathname === "/forgot-password" || pathname.startsWith("/verify-email");
   const hideChrome = isConsole || isAuth;
@@ -90,19 +94,19 @@ export default function App() {
   // SEO-friendly dynamic page title
   useEffect(() => {
     const titles = {
-      "/": "The Grand Aurelia Hotel — Luxury Stays & Suites",
-      "/rooms": "Rooms & Suites — The Grand Aurelia Hotel",
-      "/hotels": "Rooms & Hotels — The Grand Aurelia Hotel",
-      "/services": "Hotel Services & Facilities — The Grand Aurelia Hotel",
-      "/gallery": "Photo Gallery — The Grand Aurelia Hotel",
-      "/offers": "Offers & Packages — The Grand Aurelia Hotel",
-      "/reviews": "Reviews & Testimonials — The Grand Aurelia Hotel",
-      "/about": "About Us — The Grand Aurelia Hotel",
-      "/contact": "Contact Us — The Grand Aurelia Hotel",
+      "/": `${siteName} — Luxury Stays & Suites`,
+      "/rooms": `Rooms & Suites — ${siteName}`,
+      "/hotels": `Rooms & Hotels — ${siteName}`,
+      "/services": `Hotel Services & Facilities — ${siteName}`,
+      "/gallery": `Photo Gallery — ${siteName}`,
+      "/offers": `Offers & Packages — ${siteName}`,
+      "/reviews": `Reviews & Testimonials — ${siteName}`,
+      "/about": `About Us — ${siteName}`,
+      "/contact": `Contact Us — ${siteName}`,
     };
-    document.title = titles[pathname] || "The Grand Aurelia Hotel";
+    document.title = titles[pathname] || siteName;
     window.scrollTo(0, 0);
-  }, [pathname]);
+  }, [pathname, siteName]);
 
   return (
     <>
@@ -197,8 +201,11 @@ export default function App() {
         <footer className="footer">
           <div className="footer-grid">
             <div>
-              <span className="logo">The Grand Aurelia<span>Luxury Hotel</span></span>
-              <p>Timeless five-star hospitality, royal suites, fine dining and seamless guest care.</p>
+              <span className="logo" style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+                {site.logoUrl && <img src={site.logoUrl} alt={siteName} style={{ height: 38, width: 38, objectFit: "contain", borderRadius: 4 }} />}
+                <div>{siteName}<span>{site.tagline || "Luxury Hotel"}</span></div>
+              </span>
+              <p>{site.aboutIntro || "Timeless five-star hospitality, royal suites, fine dining and seamless guest care."}</p>
             </div>
             <div>
               <h4>Explore</h4>
@@ -214,21 +221,21 @@ export default function App() {
               <Link to="/contact">Contact Us</Link>
               <Link to="/destinations">Destinations</Link>
               <Link to="/info/faq">FAQ</Link>
-              <Link to="/info/privacy">Privacy</Link>
+              <Link to="/info/terms">Policies &amp; Terms</Link>
             </div>
             <div>
               <h4>Contact &amp; Support</h4>
-              <p>Reservation: +92 300 855 4444<br />info@grandaurelia.com<br />Main Boulevard, Gulberg III, Lahore</p>
-              <a href="https://wa.me/923008554444" target="_blank" rel="noreferrer" style={{ color: "var(--gold)" }}>WhatsApp Support →</a>
+              <p>Reservation: {site.contactPhone}<br />{site.contactEmail}<br />{site.address}</p>
+              <a href={`https://wa.me/${waNum}`} target="_blank" rel="noreferrer" style={{ color: "var(--gold)" }}>WhatsApp Support →</a>
             </div>
           </div>
-          <div className="copy">&copy; 2026 The Grand Aurelia Hotel. All rights reserved.</div>
+          <div className="copy">&copy; 2026 {siteName}. All rights reserved.</div>
         </footer>
       )}
       {!hideChrome && pathname !== "/" && (
         <a
           className="wa-float"
-          href="https://wa.me/923008554444?text=Hello%20The%20Grand%20Aurelia%20Hotel%2C%20I%20would%20like%20assistance%20with%20a%20room%20booking."
+          href={`https://wa.me/${waNum}?text=${encodeURIComponent(`Hello ${siteName}, I would like assistance with a room booking.`)}`}
           target="_blank"
           rel="noreferrer"
           aria-label="WhatsApp Support"

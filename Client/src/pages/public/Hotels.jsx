@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import api, { errMsg } from "../../services/api";
+import { useSite } from "../../hooks/SiteContext";
 import SearchBar from "../../components/hotel/SearchBar";
 import HotelCard from "../../components/hotel/HotelCard";
 
 const AMENITIES = ["WiFi", "Pool", "Spa", "Parking", "Restaurant"];
-const CATEGORIES = ["All", "Single", "Standard", "Deluxe", "Suite", "Villa"];
 
 export default function Hotels() {
+  const { site } = useSite();
+  const categories = ["All", ...(site.roomCategories?.length ? site.roomCategories : ["Single", "Standard", "Deluxe", "Suite", "Villa"])];
+  const currency = site.currency || "PKR";
   const [params, setParams] = useSearchParams();
   const [view, setView] = useState("rooms");
   const [data, setData] = useState({ hotels: [], total: 0, pages: 1 });
@@ -64,12 +67,12 @@ export default function Hotels() {
           {view === "rooms" && (
             <label>Room Category
               <select value={category} onChange={(e) => setCategory(e.target.value)}>
-                {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+                {categories.map((c) => <option key={c}>{c}</option>)}
               </select>
             </label>
           )}
-          <label>Min Price (PKR)<input type="number" value={params.get("minPrice") || ""} onChange={(e) => setFilter("minPrice", e.target.value)} /></label>
-          <label>Max Price (PKR)<input type="number" value={params.get("maxPrice") || ""} onChange={(e) => setFilter("maxPrice", e.target.value)} /></label>
+          <label>Min Price ({currency})<input type="number" value={params.get("minPrice") || ""} onChange={(e) => setFilter("minPrice", e.target.value)} /></label>
+          <label>Max Price ({currency})<input type="number" value={params.get("maxPrice") || ""} onChange={(e) => setFilter("maxPrice", e.target.value)} /></label>
           <label>Sort By
             <select value={params.get("sort") || ""} onChange={(e) => setFilter("sort", e.target.value)}>
               <option value="">Default</option>
@@ -104,7 +107,7 @@ export default function Hotels() {
                       <span className="badge">{r.roomType}</span>
                     </div>
                     <div className="card-body">
-                      <div className="price">PKR {r.pricePerNight.toLocaleString()} / Night</div>
+                      <div className="price">{currency} {r.pricePerNight.toLocaleString()} / Night</div>
                       <h3>{r.roomName}</h3>
                       <p className="muted">{r.hotelId?.name} ({r.hotelId?.city})</p>
                       <p className="muted">Max {r.maxGuests} guests • {r.beds} bed(s) • {r.available} available</p>

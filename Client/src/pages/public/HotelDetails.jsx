@@ -3,6 +3,7 @@ import { useParams, useSearchParams, useNavigate, Link } from "react-router-dom"
 import { Heart } from "lucide-react";
 import api, { errMsg } from "../../services/api";
 import { useAuth } from "../../hooks/AuthContext";
+import { useSite, formatTime12 } from "../../hooks/SiteContext";
 import { today } from "../../components/hotel/SearchBar";
 import Stars from "../../components/common/Stars";
 
@@ -12,7 +13,10 @@ export default function HotelDetails() {
   const { id } = useParams();
   const [params] = useSearchParams();
   const { user } = useAuth();
+  const { site } = useSite();
   const navigate = useNavigate();
+  const currency = site.currency || "PKR";
+  const taxPct = site.taxRate ?? 10;
 
   const [hotel, setHotel] = useState(null);
   const [rooms, setRooms] = useState([]);
@@ -99,7 +103,7 @@ export default function HotelDetails() {
 
   const subtotal = selected ? selected.pricePerNight * nights * trip.rooms : 0;
   const discount = coupon ? Math.round((subtotal * coupon.percent) / 100) : 0;
-  const tax = Math.round((subtotal - discount) * 0.1);
+  const tax = Math.round((subtotal - discount) * (taxPct / 100));
   const grandTotal = subtotal - discount + tax;
 
   return (
@@ -118,7 +122,12 @@ export default function HotelDetails() {
       </div>
       <p>{hotel.description}</p>
       <p><b>Facilities:</b> {hotel.amenities?.join(", ") || "-"}</p>
-      {hotel.policies && <p className="muted"><b>Policies:</b> {hotel.policies}</p>}
+      <p className="muted">
+        <b>Check-in:</b> {formatTime12(site.checkInTime)} &nbsp;|&nbsp; <b>Check-out:</b> {formatTime12(site.checkOutTime)}<br />
+        <b>Booking Info:</b> {site.bookingInfo}<br />
+        <b>Policies:</b> {hotel.policies || site.bookingPolicies}<br />
+        <b>Cancellation:</b> {site.cancellationPolicy}
+      </p>
 
       {msg.text && <div className={msg.type} style={{ marginTop: 14 }}>{msg.text}</div>}
 
@@ -198,10 +207,10 @@ export default function HotelDetails() {
 
             <table>
               <tbody>
-                <tr><td>Room Charges ({nights} nights × {trip.rooms} room)</td><td>PKR {subtotal.toLocaleString()}</td></tr>
-                {discount > 0 && <tr><td style={{ color: "#2e6b40" }}>Coupon Discount ({coupon.code} — {coupon.percent}%)</td><td style={{ color: "#2e6b40" }}>-PKR {discount.toLocaleString()}</td></tr>}
-                <tr><td>Taxes (10%)</td><td>PKR {tax.toLocaleString()}</td></tr>
-                <tr><td><b>Total Payable</b></td><td><b style={{ color: "var(--gold)", fontSize: 18 }}>PKR {grandTotal.toLocaleString()}</b></td></tr>
+                <tr><td>Room Charges ({nights} nights × {trip.rooms} room)</td><td>{currency} {subtotal.toLocaleString()}</td></tr>
+                {discount > 0 && <tr><td style={{ color: "#2e6b40" }}>Coupon Discount ({coupon.code} — {coupon.percent}%)</td><td style={{ color: "#2e6b40" }}>-{currency} {discount.toLocaleString()}</td></tr>}
+                <tr><td>Taxes ({taxPct}%)</td><td>{currency} {tax.toLocaleString()}</td></tr>
+                <tr><td><b>Total Payable</b></td><td><b style={{ color: "var(--gold)", fontSize: 18 }}>{currency} {grandTotal.toLocaleString()}</b></td></tr>
               </tbody>
             </table>
           </div>

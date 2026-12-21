@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import api, { errMsg } from "../../services/api";
+import { useSite } from "../../hooks/SiteContext";
 import ImageUpload from "../../components/common/ImageUpload";
 
-const CATEGORIES = ["All", "Single", "Standard", "Deluxe", "Suite", "Villa", "Cottage"];
 const empty = { hotelId: "", roomName: "", roomType: "Deluxe", description: "", pricePerNight: 22000, totalRooms: 3, maxGuests: 2, beds: 1, amenities: "", images: [], isActive: true, cleaningStatus: "clean" };
 
 export default function AdminRooms() {
+  const { site } = useSite();
+  const categories = ["All", ...(site.roomCategories?.length ? site.roomCategories : ["Single", "Standard", "Deluxe", "Suite", "Villa"])];
   const [rooms, setRooms] = useState([]);
   const [hotels, setHotels] = useState([]);
   const [cat, setCat] = useState("All");
@@ -82,7 +84,7 @@ export default function AdminRooms() {
             <label style={{ flex: 1 }}>Room Name<input name="roomName" required value={form.roomName} onChange={change} /></label>
             <label style={{ flex: 1 }}>Room Category
               <select name="roomType" value={form.roomType} onChange={change}>
-                {CATEGORIES.slice(1).map((c) => <option key={c}>{c}</option>)}
+                {categories.slice(1).map((c) => <option key={c}>{c}</option>)}
               </select>
             </label>
           </div>
@@ -108,7 +110,7 @@ export default function AdminRooms() {
       )}
 
       <div className="tabs">
-        {CATEGORIES.map((c) => (
+        {categories.map((c) => (
           <button key={c} className={"tab " + (cat === c ? "active" : "")} onClick={() => setCat(c)}>{c}</button>
         ))}
       </div>

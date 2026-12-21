@@ -5,6 +5,7 @@ const {
 } = require("../models");
 const { httpError, nightsBetween, parseDate, notify } = require("../utils");
 const { sendMail, emailRole, invoiceBody } = require("../utils/email");
+const { ensureSiteSettings } = require("./customerController");
 
 const splitList = (v) => (Array.isArray(v) ? v : String(v || "").split(",").map((s) => s.trim()).filter(Boolean));
 const log = (req, module, action, details = "") =>
@@ -514,19 +515,21 @@ exports.logs = async (req, res) => {
   res.json({ logs });
 };
 
-// ---------- 14. Settings, Backup & Restore ----------
+// ---------- 14. Settings, Website Content, Backup & Restore ----------
 exports.getSettings = async (req, res) => {
-  let settings = await Setting.findOne();
-  if (!settings) settings = await Setting.create({});
+  const settings = await ensureSiteSettings();
   res.json({ settings });
 };
 
 exports.updateSettings = async (req, res) => {
-  let settings = await Setting.findOne();
-  if (!settings) settings = await Setting.create({});
-  Object.assign(settings, req.body);
+  const settings = await ensureSiteSettings();
+  const body = { ...req.body };
+  if (typeof body.roomCategories === "string") {
+    body.roomCategories = splitList(body.roomCategories);
+  }
+  Object.assign(settings, body);
   await settings.save();
-  await log(req, "Settings", "Updated hotel settings", settings.siteName);
+  await log(req, "Settings", "Updated website & hotel settings", settings.siteName);
   res.json({ settings });
 };
 

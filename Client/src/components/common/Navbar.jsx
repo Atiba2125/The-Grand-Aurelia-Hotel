@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 import { useAuth } from "../../hooks/AuthContext";
+import { useSite } from "../../hooks/SiteContext";
 import ThemeToggle from "./ThemeToggle";
 
 const panelRoute = {
@@ -14,6 +15,7 @@ const panelRoute = {
 
 export default function Navbar() {
   const { user, logout } = useAuth();
+  const { site } = useSite();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [scrolled, setScrolled] = useState(false);
@@ -32,7 +34,10 @@ export default function Navbar() {
 
   return (
     <nav className={"navbar " + (solid ? "solid" : "")}>
-      <Link to="/" className="logo">The Grand Aurelia<span>Luxury Hotel</span></Link>
+      <Link to="/" className="logo" style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+        {site.logoUrl && <img src={site.logoUrl} alt={site.siteName} style={{ height: 38, width: 38, objectFit: "contain", borderRadius: 4 }} />}
+        <div>{site.siteName || "The Grand Aurelia"}<span>{site.tagline || "Luxury Hotel"}</span></div>
+      </Link>
       <button className="burger" onClick={() => setOpen(!open)} aria-label="Menu">{open ? <X size={24} /> : <Menu size={24} />}</button>
 
       <div className={"nav-links " + (open ? "open" : "")}>

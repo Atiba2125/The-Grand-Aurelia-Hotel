@@ -1,9 +1,8 @@
 import { Link } from "react-router-dom";
-import { PhoneCall, Award, Star, Leaf, ConciergeBell } from "lucide-react";
+import { PhoneCall, Award, Star, Leaf, ConciergeBell, Clock, ShieldCheck } from "lucide-react";
+import { useSite, formatTime12 } from "../../hooks/SiteContext";
 import Reveal from "../../components/common/Reveal";
 import Stars from "../../components/common/Stars";
-
-const u = (id) => `https://images.unsplash.com/${id}?w=800`;
 
 const achievements = [
   [Award, "Best Luxury Hotel 2025", "Awarded by Hospitality Excellence Forum for five-star guest satisfaction."],
@@ -13,11 +12,13 @@ const achievements = [
 ];
 
 export default function About() {
+  const { site } = useSite();
+
   return (
     <>
       <div className="panel-head">
         <div>
-          <div className="section-subtitle">The Grand Aurelia Hotel</div>
+          <div className="section-subtitle">{site.siteName}</div>
           <h2>About Us</h2>
         </div>
         <Link to="/rooms" className="btn small">Explore Rooms</Link>
@@ -27,28 +28,44 @@ export default function About() {
         <Reveal className="text">
           <Stars count={5} size={14} />
           <div className="section-subtitle" style={{ marginTop: 8 }}>Our Story &amp; History</div>
-          <div className="section-title">A Legacy of Timeless Luxury</div>
-          <p>Founded in 2012 in the heart of Lahore, <b>The Grand Aurelia Hotel</b> began with a singular dream: to craft a sanctuary where architectural elegance meets heartfelt Pakistani and international hospitality.</p>
-          <p>Over the past decade, we expanded across Islamabad, Karachi, and Dubai — welcoming over 50,000 distinguished travellers, families, and corporate leaders with signature suites, fine dining, and royal care.</p>
+          <div className="section-title">{site.aboutTitle || "A Legacy of Timeless Luxury"}</div>
+          <p>{site.aboutIntro}</p>
+          <p>{site.aboutStory}</p>
           <div className="call">
             <div className="icon"><PhoneCall size={22} strokeWidth={1.5} /></div>
-            <div><span className="muted">24/7 Reservations</span><br /><a href="tel:+923008554444">+92 300 855 4444</a></div>
+            <div><span className="muted">24/7 Reservations</span><br /><a href={`tel:${site.contactPhone}`}>{site.contactPhone}</a></div>
           </div>
         </Reveal>
-        <Reveal delay={150}><img className="img1" src={u("photo-1631049307264-da0ec9d70304")} alt="Luxury Suite" /></Reveal>
-        <Reveal delay={300}><img className="img2" src={u("photo-1582719508461-905c673771fd")} alt="Grand Lobby" /></Reveal>
+        <Reveal delay={150}><img className="img1" src={site.aboutImages?.[0] || "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=800"} alt="Luxury Suite" /></Reveal>
+        <Reveal delay={300}><img className="img2" src={site.aboutImages?.[1] || "https://images.unsplash.com/photo-1582719508461-905c673771fd?w=800"} alt="Grand Lobby" /></Reveal>
       </div>
 
-      <div className="two-col" style={{ marginBottom: 50 }}>
+      <div className="two-col" style={{ marginBottom: 40 }}>
         <div className="box" style={{ borderTop: "3px solid var(--gold)" }}>
           <div className="section-subtitle">Our Mission</div>
           <h3>Crafting Unforgettable Stays</h3>
-          <p>To deliver seamless five-star comfort, authentic culinary experiences, and warm personalized care from the moment a guest reserves online until long after check-out.</p>
+          <p>{site.aboutMission}</p>
         </div>
         <div className="box" style={{ borderTop: "3px solid var(--gold)" }}>
           <div className="section-subtitle">Our Vision</div>
           <h3>Setting The Benchmark in Hospitality</h3>
-          <p>To be recognized as the region's most trusted luxury hotel brand — blending heritage warmth, modern digital convenience, and sustainable world-class service.</p>
+          <p>{site.aboutVision}</p>
+        </div>
+      </div>
+
+      {/* Live Hotel Policies & Booking Info */}
+      <div className="box" style={{ marginBottom: 50, borderLeft: "4px solid var(--gold)" }}>
+        <div className="section-subtitle">Guest Guidelines</div>
+        <h3>Hotel Policies &amp; Booking Information</h3>
+        <div className="two-col" style={{ marginTop: 14 }}>
+          <div>
+            <p className="icon-row"><Clock size={16} color="var(--gold)" /> <span><b>Check-in / Check-out:</b> Check-in from <b>{formatTime12(site.checkInTime)}</b> · Check-out by <b>{formatTime12(site.checkOutTime)}</b></span></p>
+            <p className="icon-row"><ShieldCheck size={16} color="var(--gold)" /> <span><b>Booking Information:</b> {site.bookingInfo}</span></p>
+          </div>
+          <div>
+            <p><b>Hotel Policies:</b> {site.bookingPolicies}</p>
+            <p><b>Cancellation Policy:</b> {site.cancellationPolicy}</p>
+          </div>
         </div>
       </div>
 

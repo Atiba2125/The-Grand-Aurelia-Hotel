@@ -22,7 +22,7 @@ const menu = [
   ["/admin/reports", BarChart3, "Reports & Analytics"],
   ["/admin/notifications", Bell, "Notifications"],
   ["/admin/logs", ScrollText, "Activity Logs"],
-  ["/admin/settings", Settings, "Settings"],
+  ["/admin/settings", Settings, "Website & Settings"],
 ];
 
 export default function AdminLayout() {

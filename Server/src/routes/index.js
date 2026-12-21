@@ -38,7 +38,8 @@ router.put("/auth/change-password", protect, auth.changePassword);
 router.post("/auth/forgot-password", auth.forgotPassword);
 router.post("/auth/reset-password", auth.resetPassword);
 
-// Public rooms explorer, coupons, services & contact
+// Public website content, rooms explorer, coupons, services & contact
+router.get("/site-settings", custCtrl.getSiteSettings);
 router.get("/rooms", custCtrl.publicRooms);
 router.get("/coupons/:code", custCtrl.validateCoupon);
 router.get("/services", custCtrl.publicServices);

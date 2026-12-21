@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { MapPin, Phone, Mail, Clock, MessageCircle, Globe, Send } from "lucide-react";
 import api, { errMsg } from "../../services/api";
+import { useSite, formatTime12 } from "../../hooks/SiteContext";
 
 export default function Contact() {
+  const { site } = useSite();
   const [form, setForm] = useState({ name: "", email: "", phone: "", subject: "", message: "" });
   const [sending, setSending] = useState(false);
   const [msg, setMsg] = useState({ type: "", text: "" });
   const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const waNum = String(site.whatsappNumber || "923008554444").replace(/[^\d]/g, "");
 
   const submit = async (e) => {
     e.preventDefault();
@@ -30,21 +33,21 @@ export default function Contact() {
           <div className="section-subtitle">24/7 Guest Support</div>
           <h2>Contact Us</h2>
         </div>
-        <a className="btn small green icon-btn" href="https://wa.me/923008554444" target="_blank" rel="noreferrer">
+        <a className="btn small green icon-btn" href={`https://wa.me/${waNum}`} target="_blank" rel="noreferrer">
           <MessageCircle size={15} /> WhatsApp Concierge
         </a>
       </div>
 
       <div className="contact-grid">
         <div className="box">
-          <div className="section-subtitle">The Grand Aurelia Desk</div>
+          <div className="section-subtitle">{site.siteName} Desk</div>
           <h3>Contact Information</h3>
           <p className="muted">Have a question about reservations, events, airport transfers, or group bookings? Reach out anytime.</p>
           <div className="line" />
-          <p className="icon-row"><MapPin size={16} color="var(--gold)" /> <span><b>Hotel Address:</b><br /><span className="muted">Main Boulevard, Gulberg III, Lahore, Pakistan</span></span></p>
-          <p className="icon-row"><Phone size={16} color="var(--gold)" /> <span><b>Reservation Phone:</b><br /><span className="muted">+92 300 855 4444</span></span></p>
-          <p className="icon-row"><Mail size={16} color="var(--gold)" /> <span><b>Email Address:</b><br /><span className="muted">info@grandaurelia.com</span></span></p>
-          <p className="icon-row"><Clock size={16} color="var(--gold)" /> <span><b>Working Hours:</b><br /><span className="muted">Monday – Sunday: Open 24 Hours</span></span></p>
+          <p className="icon-row"><MapPin size={16} color="var(--gold)" /> <span><b>Hotel Address:</b><br /><span className="muted">{site.address}</span></span></p>
+          <p className="icon-row"><Phone size={16} color="var(--gold)" /> <span><b>Reservation Phone:</b><br /><span className="muted">{site.contactPhone}</span></span></p>
+          <p className="icon-row"><Mail size={16} color="var(--gold)" /> <span><b>Email Address:</b><br /><span className="muted">{site.contactEmail}</span></span></p>
+          <p className="icon-row"><Clock size={16} color="var(--gold)" /> <span><b>Check-in / Check-out:</b><br /><span className="muted">Check-in: {formatTime12(site.checkInTime)} · Check-out: {formatTime12(site.checkOutTime)} (Front Desk 24/7)</span></span></p>
           <div className="line" />
           <b>Follow Us:</b>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
@@ -80,8 +83,8 @@ export default function Contact() {
 
       <div className="box" style={{ padding: 0, overflow: "hidden" }}>
         <iframe
-          title="The Grand Aurelia Hotel Location"
-          src="https://www.google.com/maps?q=Gulberg+III+Lahore+Pakistan&output=embed"
+          title={`${site.siteName} Location`}
+          src={`https://www.google.com/maps?q=${encodeURIComponent(site.mapQuery || site.address || "Lahore Pakistan")}&output=embed`}
           width="100%"
           height="360"
           style={{ border: 0, display: "block" }}

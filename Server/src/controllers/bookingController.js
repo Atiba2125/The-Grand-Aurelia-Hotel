@@ -1,7 +1,7 @@
-const { Booking, Room, Hotel, ActivityLog } = require("../models");
+const { Booking, Room, Hotel, ActivityLog, Setting } = require("../models");
 const { httpError, notify, parseDate, nightsBetween, availableRooms } = require("../utils");
 const { sendMail, emailRole, invoiceBody } = require("../utils/email");
-const { COUPONS } = require("./customerController");
+const { findCoupon } = require("./customerController");
 
 const TAX_RATE = 0.1; // 10% tax, change as needed
 const populate = [
@@ -30,15 +30,18 @@ exports.create = async (req, res) => {
   const available = await availableRooms(room, checkIn, checkOut);
   if (roomsBooked > available) throw httpError(400, `Only ${available} room(s) available for these dates`);
 
-  // Price & coupon discount always calculated on the server
+  // Price, coupon discount & tax always calculated on the server using live Admin settings
+  const siteSettings = await Setting.findOne().select("taxRate currency");
+  const taxRate = ((siteSettings?.taxRate ?? 10) / 100);
+  const currency = siteSettings?.currency || "PKR";
   const totalNights = nightsBetween(checkIn, checkOut);
   const subtotal = totalNights * room.pricePerNight * roomsBooked;
   const code = String(couponCode || "").trim().toUpperCase();
-  const coupon = code ? COUPONS[code] : null;
+  const coupon = code ? await findCoupon(code) : null;
   if (code && !coupon) throw httpError(400, "Invalid coupon code");
   const discountAmount = coupon ? Math.round((subtotal * coupon.percent) / 100) : 0;
   const taxable = Math.max(subtotal - discountAmount, 0);
-  const taxes = Math.round(taxable * TAX_RATE * 100) / 100;
+  const taxes = Math.round(taxable * taxRate * 100) / 100;
   const totalAmount = taxable + taxes;
   const isOnline = paymentMethod === "online";
 
@@ -65,7 +68,7 @@ exports.create = async (req, res) => {
     taxes,
     totalAmount,
     finalBill: totalAmount,
-    currency: "PKR",
+    currency,
     paymentMethod: isOnline ? "online" : "cash_on_arrival",
     bookingStatus: "confirmed",
     paymentStatus: isOnline ? "paid" : "pending",

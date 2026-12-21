@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { PhoneCall, BedDouble, Utensils, Waves, Car, ArrowRight, Tag } from "lucide-react";
 import api from "../../services/api";
+import { useSite } from "../../hooks/SiteContext";
 import SearchBar from "../../components/hotel/SearchBar";
 import HotelCard from "../../components/hotel/HotelCard";
 import Reveal from "../../components/common/Reveal";
@@ -9,19 +10,7 @@ import Counter from "../../components/common/Counter";
 import Stars from "../../components/common/Stars";
 import FaqSection from "../../components/common/FaqSection";
 
-const galleryPreview = [
-  ["Exterior", "photo-1566073771259-6a8506099945"],
-  ["Luxury Suite", "photo-1631049307264-da0ec9d70304"],
-  ["Fine Dining", "photo-1517248135467-4c7edcad34c4"],
-  ["Infinity Pool", "photo-1576013551627-0cc20b96c2a7"],
-];
-
 const u = (id, w = 900) => `https://images.unsplash.com/${id}?w=${w}`;
-const slides = [
-  { photo: "photo-1566073771259-6a8506099945", sub: "Luxury Hotels & Best Resorts", title: "Enjoy a Luxury Experience" },
-  { photo: "photo-1542314831-068cd1dbfeeb", sub: "Unique Places to Relax & Enjoy", title: "The Perfect Base For You" },
-  { photo: "photo-1520250497591-112f2f40a3f4", sub: "The Ultimate Luxury Experience", title: "Enjoy The Best Moments of Life" },
-];
 const destinations = [
   ["Dubai", "UAE", "photo-1512453979798-5ea266f8880c"],
   ["Karachi", "Pakistan", "photo-1520250497591-112f2f40a3f4"],
@@ -39,65 +28,77 @@ const steps = [
   ["02", "Compare", "See live availability, prices, photos and reviews."],
   ["03", "Book", "Confirm in a few clicks and download your invoice."],
 ];
-const reviews = [
-  ["Ayesha K.", "Lahore", "Booking took two minutes and the room was exactly as shown. Highly recommended."],
-  ["Daniel R.", "Dubai", "Great prices and a clean interface. I found a perfect hotel for my family easily."],
-  ["Hamza S.", "Karachi", "The rooftop pool, room service, and check-in hospitality felt truly five-star."],
+const fallbackReviews = [
+  { name: "Ayesha K.", city: "Lahore", rating: 5, text: "Booking took two minutes and the room was exactly as shown. Highly recommended." },
+  { name: "Daniel R.", city: "Dubai", rating: 5, text: "Great prices and a clean interface. I found a perfect hotel for my family easily." },
+  { name: "Hamza S.", city: "Karachi", rating: 5, text: "The rooftop pool, room service, and check-in hospitality felt truly five-star." },
 ];
 
 export default function Home() {
+  const { site } = useSite();
   const [hotels, setHotels] = useState([]);
   const [rooms, setRooms] = useState([]);
+  const [liveReviews, setLiveReviews] = useState([]);
   const [slide, setSlide] = useState(0);
 
+  const slides = site.banners?.length ? site.banners : [{ image: u("photo-1566073771259-6a8506099945", 1800), subtitle: "Luxury Hotels & Best Resorts", title: "Enjoy a Luxury Experience" }];
+  const activeOffers = (site.offers || []).filter((o) => o.isActive !== false);
+  const galleryPreview = (site.gallery || []).slice(0, 4);
+  const currency = site.currency || "PKR";
+
   useEffect(() => {
-    api.get("/hotels/featured").then((res) => setHotels(res.data.hotels));
-    api.get("/rooms").then((res) => setRooms((res.data.rooms || []).slice(0, 3)));
+    api.get("/hotels/featured").then((res) => setHotels(res.data.hotels || [])).catch(() => {});
+    api.get("/rooms").then((res) => setRooms((res.data.rooms || []).slice(0, 3))).catch(() => {});
+    api.get("/reviews").then((res) => setLiveReviews((res.data.reviews || []).slice(0, 3))).catch(() => {});
   }, []);
   // change slide every 6 seconds
   useEffect(() => {
     const t = setInterval(() => setSlide((s) => (s + 1) % slides.length), 6000);
     return () => clearInterval(t);
-  }, []);
+  }, [slides.length]);
+
+  const shownReviews = liveReviews.length
+    ? liveReviews.map((r) => ({ name: r.userId?.name || "Verified Guest", city: r.hotelId?.city || r.hotelId?.name || "Guest", rating: r.rating || 5, text: r.comment }))
+    : fallbackReviews;
 
   return (
     <>
-      {/* Hero slider */}
+      {/* Hero slider (Admin-controlled Homepage Banners) */}
       <header className="slider">
         {slides.map((s, i) => (
-          <div key={i} className={"slide " + (i === slide ? "active" : "")}>
-            <div className="slide-bg" style={{ backgroundImage: `url(${u(s.photo, 1800)})` }} />
+          <div key={i} className={"slide " + (i === slide % slides.length ? "active" : "")}>
+            <div className="slide-bg" style={{ backgroundImage: `url(${s.image})` }} />
             <div className="caption">
               <Stars count={5} size={15} />
-              <h4>{s.sub}</h4>
+              <h4>{s.subtitle}</h4>
               <h1>{s.title}</h1>
               <Link to="/rooms" className="btn light">Rooms &amp; Suites</Link>
             </div>
           </div>
         ))}
         <div className="dots">
-          {slides.map((_, i) => <button key={i} className={i === slide ? "on" : ""} onClick={() => setSlide(i)} aria-label={`Slide ${i + 1}`} />)}
+          {slides.map((_, i) => <button key={i} className={i === slide % slides.length ? "on" : ""} onClick={() => setSlide(i)} aria-label={`Slide ${i + 1}`} />)}
         </div>
       </header>
 
       <div className="booking"><SearchBar /></div>
 
-      {/* About */}
+      {/* About (Admin-controlled Introduction) */}
       <section className="section">
         <div className="about">
           <Reveal className="text">
             <Stars count={5} size={14} />
-            <div className="section-subtitle">The Grand Aurelia Hotel</div>
-            <div className="section-title">Enjoy a Luxury Experience</div>
-            <p>Welcome to The Grand Aurelia Hotel, where timeless elegance meets five-star hospitality. Search rooms by destination and dates, compare luxury suites and reserve in minutes.</p>
-            <p>Our dedicated Front Desk, Housekeeping, and Guest Services teams ensure every moment of your stay is unforgettable.</p>
+            <div className="section-subtitle">{site.siteName}</div>
+            <div className="section-title">{site.aboutTitle || "Enjoy a Luxury Experience"}</div>
+            <p>{site.aboutIntro}</p>
+            <p>{site.bookingInfo}</p>
             <div className="call">
               <div className="icon"><PhoneCall size={22} strokeWidth={1.5} /></div>
-              <div><span className="muted">Reservation</span><br /><a href="tel:+923008554444">+92 300 855 4444</a></div>
+              <div><span className="muted">Reservation</span><br /><a href={`tel:${site.contactPhone}`}>{site.contactPhone}</a></div>
             </div>
           </Reveal>
-          <Reveal delay={150}><img className="img1" src={u("photo-1631049307264-da0ec9d70304")} alt="Room" /></Reveal>
-          <Reveal delay={300}><img className="img2" src={u("photo-1582719508461-905c673771fd")} alt="Hotel" /></Reveal>
+          <Reveal delay={150}><img className="img1" src={site.aboutImages?.[0] || u("photo-1631049307264-da0ec9d70304")} alt="Room" /></Reveal>
+          <Reveal delay={300}><img className="img2" src={site.aboutImages?.[1] || u("photo-1582719508461-905c673771fd")} alt="Hotel" /></Reveal>
         </div>
       </section>
 
@@ -117,7 +118,7 @@ export default function Home() {
                     <span className="badge">{r.roomType}</span>
                   </div>
                   <div className="card-body">
-                    <div className="price">PKR {r.pricePerNight.toLocaleString()} / Night</div>
+                    <div className="price">{currency} {r.pricePerNight.toLocaleString()} / Night</div>
                     <h3>{r.roomName}</h3>
                     <p className="muted">{r.hotelId?.name} • Max {r.maxGuests} Guests</p>
                     <div className="line" />
@@ -130,16 +131,24 @@ export default function Home() {
               </Reveal>
             ))}
           </div>
-          <div className="box row" style={{ marginTop: 34, background: "var(--cream)", borderLeft: "4px solid var(--gold)" }}>
-            <div className="icon-inline" style={{ gap: 12 }}>
-              <Tag size={22} color="var(--gold)" />
-              <div>
-                <div className="section-subtitle" style={{ marginBottom: 2 }}>Special Offers &amp; Promo Codes</div>
-                <b>Use code <code>AURELIA20</code> for 20% off weekend stays, or <code>WELCOME10</code> for 10% off your booking!</b>
+          {activeOffers.length > 0 && (
+            <div className="box row" style={{ marginTop: 34, background: "var(--cream)", borderLeft: "4px solid var(--gold)" }}>
+              <div className="icon-inline" style={{ gap: 12 }}>
+                <Tag size={22} color="var(--gold)" />
+                <div>
+                  <div className="section-subtitle" style={{ marginBottom: 2 }}>Special Offers &amp; Promo Codes</div>
+                  <b>
+                    {activeOffers.slice(0, 2).map((o, idx) => (
+                      <span key={o.code + idx}>
+                        {idx > 0 ? " · " : ""}Use code <code>{o.code}</code> for {o.percent}% off ({o.title})
+                      </span>
+                    ))}
+                  </b>
+                </div>
               </div>
+              <Link to="/offers" className="btn small">View All Offers</Link>
             </div>
-            <Link to="/offers" className="btn small">View All Offers</Link>
-          </div>
+          )}
         </section>
       )}
 
@@ -220,18 +229,18 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Hotel Image Gallery Preview */}
+      {/* Hotel Image Gallery Preview (Admin-controlled) */}
       <section className="section">
         <Reveal className="head center">
           <div className="section-subtitle">Visual Experience</div>
           <div className="section-title">Hotel Image Gallery</div>
         </Reveal>
         <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" }}>
-          {galleryPreview.map(([label, photo], i) => (
-            <Reveal key={label} delay={i * 90}>
+          {galleryPreview.map((g, i) => (
+            <Reveal key={(g.title || "") + i} delay={i * 90}>
               <Link to="/gallery" className="dest" style={{ height: 260 }}>
-                <img src={u(photo, 700)} alt={label} />
-                <span><small>Gallery</small>{label}</span>
+                <img src={g.image} alt={g.title} />
+                <span><small>{g.category || "Gallery"}</small>{g.title}</span>
               </Link>
             </Reveal>
           ))}
@@ -241,17 +250,17 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Testimonials */}
+      {/* Testimonials (Live Customer Reviews) */}
       <section className="band cream">
         <div className="inner">
           <Reveal className="head center"><div className="section-subtitle">Testimonials</div><div className="section-title">What Our Guests Say</div></Reveal>
           <div className="facilities" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(280px, 100%), 1fr))" }}>
-            {reviews.map(([name, city, text], i) => (
-              <Reveal key={name} delay={i * 120}>
+            {shownReviews.map((r, i) => (
+              <Reveal key={r.name + i} delay={i * 120}>
                 <div className="testimonial">
-                  <Stars count={5} size={14} />
-                  <p>“{text}”</p>
-                  <div className="who"><i>{name[0]}</i><div><b style={{ color: "var(--dark)" }}>{name}</b><br /><span className="muted">{city}</span></div></div>
+                  <Stars count={r.rating} size={14} />
+                  <p>“{r.text}”</p>
+                  <div className="who"><i>{r.name[0]}</i><div><b style={{ color: "var(--dark)" }}>{r.name}</b><br /><span className="muted">{r.city}</span></div></div>
                 </div>
               </Reveal>
             ))}
